@@ -53,6 +53,11 @@
     border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 700; }
   #operator-btn:hover { background: rgba(10,50,28,.9); }
   body.touch #operator-btn { bottom: 198px; }
+  #hall-btn { position: absolute; right: 14px; bottom: 110px; pointer-events: auto; cursor: pointer;
+    background: rgba(13,18,23,.82); border: 1px solid rgba(96,180,255,.75); color: #9fd2ff;
+    border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 700; }
+  #hall-btn:hover { background: rgba(10,34,58,.9); }
+  body.touch #hall-btn { bottom: 246px; }
 
   #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px;
     border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
@@ -131,7 +136,7 @@
   <div id="prompt"><span class="key">E</span><span id="prompt-text"></span></div>
   <div id="controls-hint">
     <b>W A S D</b> — идти · <b>Shift</b> — бежать<br>
-    <b>Мышь</b> — обзор · <b>E</b> — действие · <b>F</b> — вид как на фото · <b>G</b> — вид оператора · <b>Esc</b> — отпустить мышь
+    <b>Мышь</b> — обзор · <b>E</b> — действие · <b>F</b> — фото · <b>G</b> — оператор · <b>H</b> — весь цех · <b>Esc</b> — отпустить мышь
   </div>
   <div id="done-banner">
     <h2>✅ Смена формы завершена</h2>
@@ -141,6 +146,7 @@
   <button id="action-btn" disabled>Действие</button>
   <button id="photo-btn" title="Клавиша F">📷 Вид как на фото</button>
   <button id="operator-btn" title="Клавиша G">🖥 Вид оператора</button>
+  <button id="hall-btn" title="Клавиша H">🏭 Весь цех</button>
 </div>
 
 <div id="overlay">
@@ -154,7 +160,7 @@
     <div class="keys">
       <span><b>WASD</b> движение</span><span><b>Shift</b> бег</span>
       <span><b>Мышь</b> обзор</span><span><b>E</b> действие</span>
-      <span><b>F</b> вид как на фото</span><span><b>G</b> вид оператора</span>
+      <span><b>F</b> вид как на фото</span><span><b>G</b> вид оператора</span><span><b>H</b> весь цех</span>
       <span>📱 джойстик + свайп</span>
     </div>
     <button id="start-btn">▶ Войти в цех</button>
@@ -180,9 +186,9 @@ container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1a2129);
-scene.fog = new THREE.Fog(0x1a2129, 34, 70);
+scene.fog = new THREE.Fog(0x1a2129, 55, 135);
 
-const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.08, 120);
+const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.08, 240);
 const EYE = 1.68;
 /* Кадр как на фото цеха: камера в проходе, слегка сверху, взгляд по диагонали
    через жёлтую полосу на коллег спинами, машину Zhafir справа в глубине. */
@@ -206,6 +212,17 @@ function goOperatorView() {
   player.yaw = OPERATOR_VIEW.yaw; player.pitch = OPERATOR_VIEW.pitch;
   player.eyeH = OPERATOR_VIEW.height; player.bob = 0;
   camera.fov = innerWidth < innerHeight ? 72 : 62;
+  camera.updateProjectionMatrix();
+}
+
+/* Вид «Весь цех»: высоко над западным концом центрального прохода,
+   взгляд на восток вдоль ряда ячеек B2 → C5 → D10 → C8 → D7. */
+const HALL_VIEW = { x: -43, z: 8.6, yaw: -1.40, pitch: -0.34, height: 7.45 };
+function goHallView() {
+  player.pos.set(HALL_VIEW.x, EYE, HALL_VIEW.z);
+  player.yaw = HALL_VIEW.yaw; player.pitch = HALL_VIEW.pitch;
+  player.eyeH = HALL_VIEW.height; player.bob = 0;
+  camera.fov = innerWidth < innerHeight ? 80 : 74;
   camera.updateProjectionMatrix();
 }
 
@@ -269,12 +286,13 @@ function textPlane(text, w, h, opts, x, y, z, ry = 0, parent = scene) {
 const colliders = [];
 const peopleIdle = [];   // коллеги: дыхание, повороты головы, жесты
 const abbJoints = [];    // робот ABB: лёгкий поворот тумбы
+const hallBlink = [];    // маячки ячеек большого цеха: мигание в animate
 function collide(minX, maxX, minZ, maxZ) { colliders.push({ minX, maxX, minZ, maxZ }); }
 
 /* ================================================================
    ЦЕХ: пол, разметка, стены, потолок
    ================================================================ */
-const HALL = { x: 15, zBack: -10, zFront: 12, h: 7.2 };
+const HALL = { x: 46, zBack: -12, zFront: 16, h: 8.4 };   // большой зал: ряд ячеек вдоль прохода
 {
   const floorCanvas = document.createElement('canvas');
   floorCanvas.width = floorCanvas.height = 512;
@@ -287,7 +305,7 @@ const HALL = { x: 15, zBack: -10, zFront: 12, h: 7.2 };
   g.strokeStyle = 'rgba(70,76,82,.55)'; g.lineWidth = 3;
   g.strokeRect(0, 0, 512, 512);
   const floorTex = new THREE.CanvasTexture(floorCanvas);
-  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(10, 7);
+  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(30, 9);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALL.x * 2, HALL.zFront - HALL.zBack),
     new THREE.MeshStandardMaterial({ map: floorTex, roughness: .55, metalness: .05 }));
   floor.rotation.x = -Math.PI / 2;
@@ -300,11 +318,11 @@ const HALL = { x: 15, zBack: -10, zFront: 12, h: 7.2 };
       new THREE.MeshBasicMaterial({ color }));
     s.rotation.set(-Math.PI / 2, 0, ry); s.position.set(x, 0.012, z); scene.add(s);
   };
-  stripe(30, .22, 0, 5.4, 0xf7c500);            // жёлтая линия прохода
+  stripe(92, .22, 0, 5.4, 0xf7c500);            // жёлтая линия прохода
   stripe(34, .3, -.5, 6.1, 0xf7c500, -.30);     // диагональ как на фото
   stripe(34, .12, -.5, 6.62, 0x2b3138, -.30);   // тёмная кромка прохода
-  stripe(30, .22, 0, 8.6, 0xf7c500);
-  stripe(.22, 3.2, -7.5, 7, 0xf7c500); stripe(.22, 3.2, 7.5, 7, 0xf7c500);
+  stripe(92, .22, 0, 10.6, 0xf7c500);
+  stripe(92, .14, 0, 1.25, 0xf7c500);   // граница ячеек и прохода
   // зелёный контур клетки конвейера и восточного коридора наладчика
   stripe(12.2, .16, -2.6, 0.95, 0x1faa59); stripe(12.2, .16, -2.6, -3.85, 0x1faa59);
   stripe(.16, 4.8, -8.7, -1.45, 0x1faa59); stripe(.16, 4.8, 3.5, -1.45, 0x1faa59);
@@ -318,8 +336,8 @@ const HALL = { x: 15, zBack: -10, zFront: 12, h: 7.2 };
   box(.3, HALL.h, HALL.zFront - HALL.zBack, wallMat, -HALL.x, HALL.h / 2, 1.5).castShadow = false;
   box(.3, HALL.h, HALL.zFront - HALL.zBack, wallMat, HALL.x, HALL.h / 2, 1.5).castShadow = false;
   // рёбра стеновых панелей + окна под потолком
-  for (let x = -14; x <= 14; x += 2) box(.09, HALL.h, .06, MAT.lightGrey, x, HALL.h / 2, HALL.zBack + .18);
-  for (let x = -12; x <= 12; x += 4) {
+  for (let x = -45; x <= 45; x += 3) box(.09, HALL.h, .06, MAT.lightGrey, x, HALL.h / 2, HALL.zBack + .18);
+  for (let x = -44; x <= 44; x += 8) {
     const win = box(3.2, 1.5, .06, new THREE.MeshBasicMaterial({ color: 0xcfe4f2 }),
       x, 5.9, HALL.zBack + .17);
     win.castShadow = false;
@@ -328,17 +346,17 @@ const HALL = { x: 15, zBack: -10, zFront: 12, h: 7.2 };
     font: 'bold 150px Arial', sub: 'PLASTICS · LISOVŇA' }, 0, 4.35, HALL.zBack + .2);
 
   // потолок: балки и светильники
-  for (let z = -8; z <= 11; z += 3.8) box(HALL.x * 2, .34, .3, MAT.darkSteel, 0, HALL.h - .2, z);
-  for (let x = -11; x <= 11; x += 5.5) for (let z = -6; z <= 9; z += 5) {
+  for (let z = -10; z <= 15; z += 5) box(HALL.x * 2, .34, .3, MAT.darkSteel, 0, HALL.h - .2, z);
+  for (let x = -42; x <= 42; x += 7) for (let z = -7; z <= 12; z += 6.5) {
     box(1.7, .09, .42, MAT.darkSteel, x, HALL.h - .55, z);
     const lamp = box(1.55, .04, .32, new THREE.MeshBasicMaterial({ color: 0xfff6da }),
       x, HALL.h - .61, z);
     lamp.castShadow = false;
   }
   // трубы и кабельные лотки вдоль задней стены
-  const pipe = cyl(.14, .14, 29, MAT.steel, 0, 5.1, HALL.zBack + .55);
+  const pipe = cyl(.14, .14, 91, MAT.steel, 0, 5.1, HALL.zBack + .55);
   pipe.rotation.z = Math.PI / 2;
-  const pipe2 = cyl(.09, .09, 29, MAT.blue, 0, 4.78, HALL.zBack + .5);
+  const pipe2 = cyl(.09, .09, 91, MAT.blue, 0, 4.78, HALL.zBack + .5);
   pipe2.rotation.z = Math.PI / 2;
 }
 
@@ -773,27 +791,27 @@ const fanBlades = [];
 {
   /* --- потолок: фермы, профлист, воздуховоды, трубы --- */
   const ductMat = new THREE.MeshStandardMaterial({ color: 0xaeb6bc, roughness: .45, metalness: .65 });
-  for (let x = -14; x <= 14; x += 1.4)                       // рёбра профлиста потолка
-    box(.07, .07, 21, MAT.lightGrey, x, HALL.h - .04, 1.5).castShadow = false;
-  for (const z of [-6.5, -.5, 5.5]) {                       // фермы перекрытия
-    box(30, .18, .18, MAT.darkSteel, 0, HALL.h - .35, z);
-    box(30, .14, .14, MAT.darkSteel, 0, HALL.h - 1.05, z);
-    for (let x = -14; x < 14; x += 2) {
-      const diag = box(2.15, .07, .07, MAT.darkSteel, x + 1, HALL.h - .7, z);
+  for (let x = -45; x <= 45; x += 2.2)                       // рёбра профлиста потолка
+    box(.07, .07, 27, MAT.lightGrey, x, HALL.h - .04, 2).castShadow = false;
+  for (const z of [-6.5, -.5, 5.5, 11.5]) {                 // фермы перекрытия
+    box(92, .18, .18, MAT.darkSteel, 0, HALL.h - .35, z);
+    box(92, .14, .14, MAT.darkSteel, 0, HALL.h - 1.05, z);
+    for (let x = -44; x < 44; x += 4) {
+      const diag = box(4.15, .07, .07, MAT.darkSteel, x + 2, HALL.h - .7, z);
       diag.rotation.z = (Math.round(x) % 4 === 0 ? 1 : -1) * .34;
     }
   }
   // большой прямоугольный воздуховод вдоль задней стены + ответвления
-  box(29, .85, .95, ductMat, 0, 6.05, HALL.zBack + 1.05);
-  for (let x = -13.5; x <= 13.5; x += 1.9)
+  box(91, .85, .95, ductMat, 0, 6.05, HALL.zBack + 1.05);
+  for (let x = -44; x <= 44; x += 4.4)
     box(.09, .92, 1.0, MAT.steel, x, 6.05, HALL.zBack + 1.05);
-  for (const x of [-8, 0, 8]) {
+  for (const x of [-36, -23, -8, 0, 8, 23, 36]) {
     box(.8, .7, 6.5, ductMat, x, 6.25, HALL.zBack + 4.4);
     for (let z = -7.6; z <= -2.4; z += 1.7) box(.86, .76, .09, MAT.steel, x, 6.25, z);
   }
   // пучок круглых труб и синий кабельный лоток (как над ячейкой на фото)
   for (const [dy, r, m] of [[0, .17, MAT.darkSteel], [-.34, .12, MAT.steel], [-.6, .09, MAT.blue]]) {
-    const p = cyl(r, r, 29, m, 0, 5.35 + dy, HALL.zBack + 1.75);
+    const p = cyl(r, r, 91, m, 0, 5.35 + dy, HALL.zBack + 1.75);
     p.rotation.z = Math.PI / 2;
   }
   box(.55, .09, 13, MAT.blue, MACHINE_X - 1.9, 4.95, -3.2);  // синий лоток над машиной
@@ -804,7 +822,7 @@ const fanBlades = [];
 
   /* --- свет: круглые high-bay и длинные LED над ячейкой --- */
   const lampGlow = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
-  for (let x = -10; x <= 10; x += 5) for (const z of [-4.5, 2.5, 8.5]) {
+  for (let x = -40; x <= 40; x += 8) for (const z of [-4.5, 2.5, 8.5, 13]) {
     cyl(.03, .03, .8, MAT.darkSteel, x, HALL.h - .75, z, scene, 8);
     cyl(.16, .42, .34, MAT.darkSteel, x, HALL.h - 1.28, z);
     const disc = cyl(.36, .36, .04, lampGlow, x, HALL.h - 1.46, z);
@@ -1604,6 +1622,439 @@ const fanBlades = [];
   collide(-12.35, -9.15, 7.55, 9.65);                                  // погрузчик (с запасом на вилы)
 }
 
+  /* ================================================================
+     БОЛЬШОЕ ПРОИЗВОДСТВО MAGNA по всем фото Сергея:
+     ряд ячеек B2 · C5 · D10 (наша, сценарий) · C8 · D7 вдоль прохода,
+     склад с октабинами на юге, док в восточном конце, табло ANDON.
+     Общие геометрии/материалы — сотни мешей, не тысячи.
+     ================================================================ */
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const unitCyl = new THREE.CylinderGeometry(.5, .5, 1, 14);
+  const capGeo = new THREE.SphereGeometry(.17, 14, 9, 0, Math.PI * 2, 0, Math.PI * .58);
+  const matCache = new Map();
+  const cm = (color, rough = .6, metal = .15) => {
+    const k = color + '/' + rough + '/' + metal;
+    if (!matCache.has(k)) matCache.set(k,
+      new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }));
+    return matCache.get(k);
+  };
+  function b3(w, h, d, mat, x, y, z, parent = scene, ry = 0) {
+    const m = new THREE.Mesh(unitBox, mat);
+    m.scale.set(w, h, d); m.position.set(x, y, z); m.rotation.y = ry;
+    m.receiveShadow = true; parent.add(m); return m;
+  }
+  function c3(r, h, mat, x, y, z, parent = scene) {
+    const m = new THREE.Mesh(unitCyl, mat);
+    m.scale.set(r * 2, h, r * 2); m.position.set(x, y, z); parent.add(m); return m;
+  }
+  function signPost(code, sub, x, z, ry = 0) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    c3(.035, 3.4, MAT.darkSteel, 0, 1.7, 0, g);
+    b3(.36, .06, .36, MAT.darkSteel, 0, .03, 0, g);
+    b3(.9, 1.14, .04, MAT.white, 0, 2.85, 0, g);
+    const c = document.createElement('canvas'); c.width = 400; c.height = 512;
+    const q = c.getContext('2d');
+    q.fillStyle = '#f4f5f6'; q.fillRect(0, 0, 400, 512);
+    q.fillStyle = '#14181c'; q.textAlign = 'center';
+    q.font = 'bold 175px Arial'; q.fillText(code, 200, 225);
+    q.font = '25px Arial'; q.fillStyle = '#5a646c';
+    q.fillText('Internal workplace No.', 200, 312);
+    q.fillStyle = '#14181c'; q.font = 'bold 125px Arial'; q.fillText(sub, 200, 465);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(.86, 1.1),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+    f.position.set(0, 2.85, .026); g.add(f);
+    const back = f.clone(); back.position.z = -.026; back.rotation.y = Math.PI; g.add(back);
+    collide(x - .22, x + .22, z - .22, z + .22);
+    return g;
+  }
+  // экран оператора JIT/ANDON — одна текстура на все ячейки
+  const jitTex = (() => {
+    const c = document.createElement('canvas'); c.width = 640; c.height = 400;
+    const q = c.getContext('2d');
+    q.fillStyle = '#eef1f2'; q.fillRect(0, 0, 640, 400);
+    q.fillStyle = '#20262d'; q.font = 'bold 34px Arial'; q.fillText('JIT - Production', 22, 48);
+    q.font = 'bold 30px Arial'; q.textAlign = 'right'; q.fillText('MAGNA', 618, 48); q.textAlign = 'left';
+    q.fillStyle = '#37d67a'; q.fillRect(150, 78, 150, 42);
+    q.fillStyle = '#14181c'; q.font = '26px Arial';
+    q.fillText('Lis', 24, 108); q.fillText('Výroba', 168, 108);
+    for (let i = 0; i < 3; i++) {
+      q.fillStyle = i % 2 ? '#f7f8f8' : '#dfe5e8'; q.fillRect(18, 145 + i * 52, 604, 46);
+      q.fillStyle = '#f7c500'; q.fillRect(520, 145 + i * 52, 70, 46);
+      q.fillStyle = '#26313a'; q.font = '23px Arial';
+      q.fillText('OM8 Kryt salky hladky, lak. ' + (i % 2 ? 'L' : 'P'), 28, 176 + i * 52);
+      q.fillText(String(5712 - i * 37), 430, 176 + i * 52);
+    }
+    q.fillStyle = '#d7261e'; q.fillRect(430, 338, 92, 42);
+    q.fillStyle = '#f7c500'; q.fillRect(300, 338, 112, 42);
+    q.fillStyle = '#14181c'; q.font = 'bold 21px Arial';
+    q.fillText('Zmetky', 442, 366); q.fillText('Rework', 318, 366);
+    return new THREE.CanvasTexture(c);
+  })();
+  function operatorMonitor(x, z, ry) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    b3(.13, 1.5, .13, MAT.darkSteel, 0, .75, 0, g);
+    b3(.68, .08, .52, MAT.darkSteel, 0, .04, 0, g);
+    b3(1.18, .74, .07, MAT.black, 0, 1.7, 0, g);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.08, .65),
+      new THREE.MeshBasicMaterial({ map: jitTex }));
+    scr.position.set(0, 1.7, .04); g.add(scr);
+    b3(.8, .05, .34, MAT.lightGrey, 0, 1.02, .18, g);          // столик + клавиатура
+    b3(.5, .03, .18, MAT.black, 0, 1.06, .2, g);
+    collide(x - .45, x + .45, z - .45, z + .45);
+    return g;
+  }
+  function tpmBoard(x, z, ry = 0) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    const c = document.createElement('canvas'); c.width = 900; c.height = 620;
+    const q = c.getContext('2d');
+    q.fillStyle = '#f4f5f6'; q.fillRect(0, 0, 900, 620);
+    q.fillStyle = '#14181c'; q.font = 'bold 30px Arial'; q.fillText('MAGNA', 24, 42);
+    q.textAlign = 'right'; q.fillText('Mafact', 876, 42); q.textAlign = 'center';
+    ['Q', 'C', 'D', 'M'].forEach((t, i) => {
+      const bx = 35 + i * 218;
+      q.fillStyle = '#14181c'; q.font = 'bold 34px Arial'; q.fillText(t, bx + 95, 92);
+      q.fillStyle = '#37d67a'; q.beginPath();
+      q.moveTo(bx + 95, 105); q.lineTo(bx + 150, 128); q.lineTo(bx + 95, 150); q.fill();
+      q.fillStyle = '#d7261e'; q.beginPath();
+      q.moveTo(bx + 95, 105); q.lineTo(bx + 40, 128); q.lineTo(bx + 95, 150); q.fill();
+      q.strokeStyle = '#9aa4ac'; q.strokeRect(bx, 165, 190, 105);
+      q.beginPath();
+      for (let px = 0; px <= 190; px += 19)
+        q.lineTo(bx + px, 218 + Math.sin(px * .21 + i) * 26);
+      q.strokeStyle = '#26313a'; q.stroke();
+      q.strokeStyle = '#c3ccd2'; q.strokeRect(bx, 292, 190, 120);
+      q.strokeRect(bx, 462, 190, 120);
+    });
+    q.fillStyle = '#14181c'; q.font = 'bold 52px Arial'; q.fillText('TPM', 450, 448);
+    q.fillStyle = '#d7261e'; q.font = 'bold 44px Arial';
+    q.fillText('⚠', 250, 540); q.fillText('⚠', 650, 540);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 2.14),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+    board.position.set(0, 2.25, .04); g.add(board);
+    b3(3.2, 2.24, .07, MAT.lightGrey, 0, 2.25, 0, g);
+    for (const dx of [-1.45, 1.45]) b3(.09, 1.2, .09, MAT.darkSteel, dx, .6, 0, g);
+    // стеллаж-ячейки под доской, как на фото C5/D7
+    for (let i = 0; i <= 4; i++) b3(.06, 1.05, .5, cm(0xd8d2c4, .85), -1.5 + i * .75, .53, .3, g);
+    for (let i = 0; i < 4; i++) b3(3.05, .05, .5, cm(0xd8d2c4, .85), 0, .08 + i * .33, .3, g);
+    for (let i = 0; i < 6; i++) {                              // чёрные детали на стеллаже
+      const cap = new THREE.Mesh(capGeo, MAT.black);
+      cap.scale.set(1.1, .7, .9); cap.position.set(-1.25 + i * .5, 1.1, .3); g.add(cap);
+    }
+    collide(x - 1.7, x + 1.7, z - .35, z + .7);
+    return g;
+  }
+
+  /* --- типовая ячейка: лис справа, клетка с лентой слева от него --- */
+  function pressCell(cx, code, sub, brand, bodyColor, accentColor, opts = {}) {
+    const body = cm(bodyColor, .45, .2), accent = cm(accentColor, .5, .2);
+    const px = cx + 3.3;                                       // центр лиса
+    const press = new THREE.Group(); press.position.set(px, 0, -4.4); scene.add(press);
+    const base = b3(2.5, .55, 7.6, MAT.darkSteel, 0, .28, 0, press);
+    const main = b3(2.35, 2.15, 4.6, body, 0, 1.62, -1.25, press);   // узел впрыска (север)
+    main.castShadow = true;
+    b3(2.45, 2.45, 2.5, body, 0, 1.78, 2.35, press);                  // узел смыкания (юг)
+    b3(2.0, 1.9, .18, MAT.glass, 0, 1.85, 3.65, press);               // ограждение формы
+    b3(2.5, .28, 2.7, accent, 0, 3.12, 2.35, press);                  // цветная крышка
+    b3(.5, 1.5, 3.6, accent, -1.28, 1.35, -.9, press);                // боковой кожух
+    const barrel = c3(.34, 3.4, MAT.steel, 0, 2.15, -1.1, press);
+    barrel.rotation.x = Math.PI / 2;
+    c3(.42, .95, MAT.lightGrey, 0, 3.15, -2.5, press);                // бункер
+    c3(.16, .7, MAT.darkSteel, 0, 3.85, -2.5, press);                 // загрузчик
+    for (let i = 0; i < 5; i++)                                       // вентиляционные решётки
+      b3(1.5, .05, .03, MAT.darkSteel, -.7, .95 + i * .16, 3.62, press);
+    textPlane(brand, 1.9, .42,
+      { w: 760, h: 168, bg: '#f2f4f6', fg: '#20262d', font: 'bold 82px Arial' },
+      0, 2.62, 3.78, 0, press);                                       // бренд лицом к проходу
+    textPlane(brand, 2.6, .5,
+      { w: 900, h: 174, bg: '#f2f4f6', fg: '#20262d', font: 'bold 92px Arial' },
+      -1.55, 2.35, -.9, -Math.PI / 2, press);                         // и на боку к клетке
+    // панель управления у формы + светофор
+    b3(.16, 1.35, .16, MAT.darkSteel, 1.55, .68, 3.1, press);
+    b3(.62, .85, .14, MAT.black, 1.62, 1.72, 3.1, press);
+    const pscr = new THREE.Mesh(new THREE.PlaneGeometry(.52, .72),
+      new THREE.MeshBasicMaterial({ map: jitTex }));
+    pscr.position.set(1.62, 1.72, 3.18); press.add(pscr);
+    const beaconMat = new THREE.MeshStandardMaterial({ color: 0x37d67a,
+      emissive: 0x37d67a, emissiveIntensity: 1.2, roughness: .4 });
+    c3(.07, .3, beaconMat, -1.1, 3.55, 3.2, press);
+    c3(.05, .5, MAT.darkSteel, -1.1, 3.15, 3.2, press);
+    hallBlink.push({ mat: beaconMat, phase: cx });
+    collide(px - 1.45, px + 1.75, -8.4, -.55);                         // лис
+    // шланги воды к форме (синий/красный, как на фото C8)
+    for (const [col, dx] of [[0x1c6fc4, -.5], [0xd7261e, .1], [0x22262b, .65]]) {
+      const hose = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+        new THREE.Vector3(px + dx, 2.9, -2.1),
+        new THREE.Vector3(px + dx + .35, 1.7, -1.35),
+        new THREE.Vector3(px + dx, .55, -.85)]), 16, .045, 7), cm(col, .55));
+      press.parent.add(hose);
+    }
+    if (opts.setter) {                                                // наладчик у формы
+      b3(1.7, .16, 1.1, MAT.darkSteel, px - .4, .08, -.15);           // площадка
+      colleague(px - .45, -.18, Math.PI, 1.8, 0xe0aa7e, 0x3a2a1a,
+        { shorts: true, pose: 'reach', look: 'inspect', shirt: 0x27354d, noLogo: true });
+    }
+
+    /* клетка с лентой: x cx-5.6..cx+1.3, z -3.65..0.75, калитка на юге */
+    meshFence(6.9, cx - 2.15, -3.65, 0);
+    meshFence(4.4, cx - 5.6, -1.45, Math.PI / 2);
+    meshFence(4.4, cx + 1.3, -1.45, Math.PI / 2);
+    meshFence(4.5, cx - 3.35, .75, 0);
+    meshFence(1.2, cx + .7, .75, 0);
+    collide(cx - 5.6, cx + 1.3, -3.8, -3.5);
+    collide(cx - 5.75, cx - 5.45, -3.65, .75);
+    collide(cx + 1.15, cx + 1.45, -3.65, .75);
+    collide(cx - 5.6, cx - 1.1, .6, .9);
+    collide(cx + .1, cx + 1.3, .6, .9);
+    // лента с деталями
+    const beltMat = cm(opts.whiteBelt ? 0xd9dcda : 0x1e8a5a, .8, 0);
+    b3(5.6, .1, .95, beltMat, cx - 2.15, .92, -1.77);
+    b3(5.6, .16, .08, MAT.steel, cx - 2.15, .86, -1.26);
+    b3(5.6, .16, .08, MAT.steel, cx - 2.15, .86, -2.28);
+    for (const dx of [-4.7, -2.15, .4]) for (const dz of [-1.35, -2.19])
+      b3(.09, .88, .09, MAT.darkSteel, cx + dx, .44, dz);
+    const capMat = cm(0x0c0e11, .25, .1);
+    for (let i = 0; i < 7; i++) {
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.scale.set(1.35, .8, .95);
+      cap.position.set(cx - 4.55 + i * .82, .98, -1.77 + (i % 2 ? .24 : -.24));
+      cap.rotation.y = (i % 2 ? .5 : -.4); scene.add(cap);
+    }
+    collide(cx - 5.0, cx + .7, -2.35, -1.2);                           // лента
+    // таблички Ľavá/Pravá strana над западным концом ленты
+    textPlane('Ľavá strana', 1.05, .34,
+      { w: 640, h: 208, bg: '#f7c500', fg: '#191d21', font: 'bold 76px Arial', sub: 'OMB Scull Cap' },
+      cx - 4.75, 1.62, -1.45, Math.PI / 2);
+    textPlane('Pravá strana', 1.05, .34,
+      { w: 640, h: 208, bg: '#f2f4f6', fg: '#191d21', font: 'bold 76px Arial', sub: 'OMB Scull Cap' },
+      cx - 4.75, 1.62, -2.15, Math.PI / 2);
+    operatorMonitor(cx - 5.05, -.35, 1.15);
+    // ящики Samjin / MAYTEXA у клетки и за лентой
+    crateStack(cx - 3.4, -3.05, [MAT.blue, MAT.crateBlack, MAT.blue]);
+    crateStack(cx + .2, -3.05, [MAT.crateGrey, MAT.crateGrey, MAT.crateBlack]);
+    const may = crateStack(cx - 6.35, 2.6, [MAT.blue, MAT.crateBlack, MAT.crateGrey], .06);
+    textPlane('MAYTEXA', .62, .2,
+      { w: 560, h: 180, bg: '#23272c', fg: '#ffffff', font: 'bold 84px Arial' },
+      0, .95, .39, 0, may);
+    signPost(code, sub, cx - 5.95, 1.7);
+    // зелёный контур ячейки на полу
+    const gm = new THREE.MeshBasicMaterial({ color: 0x1faa59 });
+    for (const [w, d, x, z] of [[11.6, .15, cx - .2, 1.05], [11.6, .15, cx - .2, -8.65],
+                                [.15, 9.7, cx - 6.0, -3.8], [.15, 9.7, cx + 5.6, -3.8]]) {
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(w, d), gm);
+      s.rotation.x = -Math.PI / 2; s.position.set(x, .013, z); scene.add(s);
+    }
+    return press;
+  }
+
+  pressCell(-36, 'B2', '10.', 'ENGEL · victory 200', 0x8ac63f, 0x5da32a);
+  pressCell(-23, 'C5', '1.', 'ZHAFIR', 0xf2f4f6, 0x1c4f9c);
+  pressCell(23, 'C8', '12.', 'KraussMaffei', 0xe8e4dc, 0xc22525, { setter: true, whiteBelt: true });
+  pressCell(36, 'D7', '26.', 'ZHAFIR', 0xeef1f4, 0x1c6fc4);
+  signPost('D10', '8.', 4.9, 1.7);                                    // наша ячейка в ряду
+
+  /* люди большого цеха */
+  colleague(-38.6, -.7, .1, 1.8, 0xe8b48f, 0x2c2018, { pose: 'hips', look: 'scan' });
+  colleague(-37.7, -.85, -.15, 1.7, 0xd99e72, 0x241a12,
+    { ponytail: true, pose: 'reach', look: 'panel', shoe: 0x7a2e3a });
+  colleague(33.4, -.7, .05, 1.78, 0xc98a5e, 0x3a3a3a, { pose: 'down', look: 'machine', beard: true });
+  colleague(20.4, -.75, -.1, 1.74, 0xe0aa7e, 0x6b4a2a, { pose: 'crate', look: 'side' });
+  // парень в жёлтой жилетке у C5 (белое поло, бежевые штаны, как на фото)
+  const vestGuy = colleague(-20.2, 3.1, Math.PI + .25, 1.92, 0xeac39e, 0x4a3520,
+    { pose: 'down', look: 'scan', shirt: 0xf0ede6, noLogo: true });
+  for (const dz of [-.155, .155]) for (const dx of [-.11, .11])
+    b3(.09, .52, .02, cm(0xd8e021, .7, 0), dx, 1.32, dz, vestGuy);    // полосы жилетки
+  b3(.34, .07, .02, cm(0xd8e021, .7, 0), 0, 1.08, -.155, vestGuy);
+  // спящий коллега на синем боксе за ящиками у C5/D7 + доска TPM
+  tpmBoard(-17.6, .35, 0);
+  tpmBoard(30.6, .35, 0);
+  {
+    crateStack(-20.9, -2.9, [MAT.crateBlack, MAT.crateBlack, MAT.crateBlack], .05);
+    const sleepBox = b3(1.25, .55, .85, MAT.blue, -19.55, 1.18, -2.75);
+    sleepBox.castShadow = true;
+    const skinS = cm(0xe8b48f, .62, 0), shirtS = cm(0x3c4148, .88, 0);
+    limb(scene, [-20.05, 1.52, -2.75], [-19.15, 1.5, -2.7], .17, shirtS);   // торс лёжа
+    ball(scene, .115, skinS, -20.22, 1.55, -2.78, .92, 1.05, .98);          // голова на руках
+    ball(scene, .12, cm(0x8a6a42, .92, 0), -20.26, 1.62, -2.72, .95, .8, .95); // волосы
+    limb(scene, [-19.95, 1.45, -2.55], [-20.3, 1.42, -2.62], .045, skinS);   // руки подушкой
+    limb(scene, [-19.95, 1.45, -2.95], [-20.28, 1.42, -2.9], .045, skinS);
+    limb(scene, [-19.15, 1.48, -2.62], [-18.75, 1.05, -2.6], .07, cm(0x20242a, .88, 0)); // ноги свешены
+    limb(scene, [-19.15, 1.48, -2.88], [-18.78, 1.02, -2.92], .07, cm(0x20242a, .88, 0));
+    collide(-20.3, -18.8, -3.3, -2.2);
+  }
+
+  /* --- большое табло ANDON на южной стене: Lis 1–35 --- */
+  {
+    const c = document.createElement('canvas'); c.width = 1600; c.height = 560;
+    const q = c.getContext('2d');
+    q.fillStyle = '#141a20'; q.fillRect(0, 0, 1600, 560);
+    q.fillStyle = '#ffffff'; q.font = 'bold 44px Arial';
+    q.fillText('MAGNA · ANDON — LISOVŇA', 28, 56);
+    q.font = '26px Arial'; q.fillStyle = '#9fb4c4';
+    q.fillText('Lis        Stav                    OEE      NOK', 28, 98);
+    const states = [['VÝROBA', '#37d67a'], ['VÝROBA', '#37d67a'], ['PAUZA/KONIEC', '#f28c13'],
+      ['VÝROBA', '#37d67a'], ['VÝMENA FORMY', '#f7c500'], ['VÝROBA', '#37d67a'],
+      ['PORUCHA', '#d7261e']];
+    for (let col = 0; col < 5; col++) for (let row = 0; row < 7; row++) {
+      const n = col * 7 + row + 1, [st, colr] = states[(n * 3 + col) % states.length];
+      const x = 28 + col * 316, y = 122 + row * 60;
+      q.fillStyle = colr; q.fillRect(x, y, 300, 50);
+      q.fillStyle = '#10151a'; q.font = 'bold 25px Arial';
+      q.fillText('Lis ' + n, x + 12, y + 33);
+      q.font = 'bold 19px Arial'; q.fillText(st, x + 92, y + 32);
+      q.font = '20px Arial';
+      q.fillText((72 + (n * 7) % 27) + '%', x + 238, y + 32);
+    }
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(15, 5.25),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+    board.position.set(-2, 4.6, HALL.zFront - .22); board.rotation.y = Math.PI;
+    scene.add(board);
+    b3(15.3, 5.55, .18, MAT.black, -2, 4.6, HALL.zFront - .1);
+  }
+
+  /* --- складская зона на юге: длинные стеллажи, октабины, мешки --- */
+  const rackBlue2 = cm(0x1c5fc4, .5, .4), rackOrange2 = cm(0xe86a17, .5, .3);
+  const cardboard2 = cm(0xb08a57, .9, 0), bagMat2 = cm(0xe9edf0, .85, 0);
+  const octGeo = new THREE.CylinderGeometry(.56, .56, 1.05, 8);
+  function longRack(x0, x1, z) {
+    const len = x1 - x0, cx = (x0 + x1) / 2;
+    for (let x = x0; x <= x1 + .1; x += 3.4) {
+      b3(.15, 5.2, .15, rackBlue2, x, 2.6, z - .55);
+      b3(.15, 5.2, .15, rackBlue2, x, 2.6, z + .55);
+    }
+    for (const y of [.3, 1.95, 3.6, 5.0]) {
+      b3(len, .17, .1, rackOrange2, cx, y, z - .55);
+      b3(len, .17, .1, rackOrange2, cx, y, z + .55);
+      b3(len, .05, 1.15, MAT.darkSteel, cx, y + .11, z);
+    }
+    let i = 0;
+    for (let x = x0 + 1.1; x < x1 - .6; x += 1.75, i++) {
+      for (const lvlY of [.43, 2.08, 3.73]) {
+        if ((i + lvlY * 10) % 3 < 1.4) {                              // октабин
+          const o = new THREE.Mesh(octGeo, cardboard2);
+          o.position.set(x, lvlY + .53, z); o.rotation.y = .4; scene.add(o);
+          c3(.58, .07, MAT.blue, x, lvlY + 1.09, z);
+        } else {                                                      // паллета мешков
+          for (let r = 0; r < 4; r++)
+            b3(1.05, .22, .78, bagMat2, x + (r % 2 ? .03 : -.03), lvlY + .12 + r * .225, z);
+          if (lvlY < 1) textPlane('ExxonMobil', .66, .17,
+            { w: 560, h: 144, bg: '#e9edf0', fg: '#20262d', font: 'bold 66px Arial' },
+            x, lvlY + .58, z - .41, Math.PI);
+        }
+      }
+    }
+    collide(x0 - .3, x1 + .3, z - .85, z + .85);
+  }
+  longRack(-44, -19, 14.3);
+  longRack(14, 31, 14.3);
+  // второй ряд склада у западной стены + паллеты в проходе склада
+  longRack(-44, -34, 11.6);
+  for (const [x, z] of [[-30, 12.2], [-24, 12.2], [20, 12.2], [26, 12.2]]) {
+    b3(1.2, .13, 1.05, cardboard2, x, .07, z);
+    for (let r = 0; r < 5; r++) b3(1.02, .22, .8, bagMat2, x, .25 + r * .225, z);
+    collide(x - .7, x + .7, z - .65, z + .65);
+  }
+
+  /* --- мостовые краны над рядом ячеек + Combilift под крюком --- */
+  function overheadCrane(x, hookZ, label) {
+    const g = new THREE.Group(); g.position.set(x, 0, 0); scene.add(g);
+    b3(.55, .6, 23, MAT.yellow, 0, 6.75, 1).castShadow = true;        // мост через зал
+    b3(.95, .16, 23, MAT.yellow, 0, 7.12, 1);
+    for (const z of [-10.2, 12.2]) b3(1.5, .7, .7, MAT.darkSteel, 0, 6.85, z, g);
+    textPlane(label, 3.2, .46,
+      { w: 900, h: 130, bg: '#f7b500', fg: '#191d21', font: 'bold 76px Arial' },
+      .3, 6.75, hookZ + 2.6, Math.PI / 2, g);
+    b3(1.0, .7, 1.05, MAT.darkSteel, 0, 6.25, hookZ, g);              // тележка
+    c3(.022, 2.1, MAT.black, 0, 4.9, hookZ, g);                       // трос
+    b3(.34, .46, .2, MAT.yellow, 0, 3.78, hookZ, g);                  // крюк-блок
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(.16, .045, 8, 18, Math.PI * 1.45),
+      MAT.darkSteel);
+    hook.position.set(0, 3.38, hookZ); hook.rotation.z = Math.PI * .78; g.add(hook);
+    for (let i = 0; i < 7; i++)                                       // цепи стропов
+      c3(.035, .3, i % 2 ? MAT.red : MAT.steel, (i % 3 - 1) * .14, 3.05 - i * .16,
+        hookZ + (i % 2 ? .1 : -.1), g);
+    return g;
+  }
+  overheadCrane(-29.5, -1.5, 'ŽERIAV 10 t');
+  overheadCrane(29.5, 6.8, 'ŽERIAV 10 t');
+  // подкрановые пути вдоль зала
+  for (const z of [-10.2, 12.2]) {
+    b3(92, .38, .34, MAT.darkSteel, 0, 6.45, z);
+    for (let x = -44; x <= 44; x += 8) b3(.18, 1.1, .18, MAT.darkSteel, x, 7.15, z);
+  }
+  { // жёлтый Combilift под крюком восточного крана, коллеги рядом
+    const cb = new THREE.Group(); cb.position.set(29.5, 0, 8.9); cb.rotation.y = Math.PI;
+    scene.add(cb);
+    const cbY = cm(0xf2b705, .45, .25);
+    b3(1.35, .95, 2.0, cbY, 0, .62, 0, cb).castShadow = true;
+    b3(1.2, .5, .8, cbY, 0, 1.32, -.45, cb);
+    b3(.16, 1.7, .16, MAT.black, 0, 1.85, .72, cb);                   // рукоятка-тиллер
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(.3, .055, 8, 24), MAT.black);
+    wheel.position.set(0, 2.72, .78); wheel.rotation.x = .5; cb.add(wheel);
+    c3(.09, .12, MAT.red, 0, 2.86, .7, cb);
+    for (const dx of [-.5, .5]) {
+      const w = c3(.3, .18, MAT.black, dx, .3, .75, cb); w.rotation.z = Math.PI / 2;
+      const w2 = c3(.24, .16, MAT.black, dx, .24, -.8, cb); w2.rotation.z = Math.PI / 2;
+      b3(.14, .05, 1.25, MAT.steel, dx * .55, .07, 1.6, cb);          // вилы
+    }
+    b3(1.05, .75, .95, cm(0xe9edf0, .85, 0), 0, 1.55, -.5, cb);       // груз в плёнке
+    textPlane('COMBILIFT', 1.15, .3,
+      { w: 720, h: 188, bg: '#f2b705', fg: '#14532d', font: 'bold 96px Arial' },
+      0, .68, -1.02, Math.PI, cb);
+    collide(28.7, 30.3, 7.6, 10.6);
+    colleague(28.15, 8.7, 1.35, 1.78, 0xe8b48f, 0x8a8a8a,
+      { shorts: true, pose: 'inspect', look: 'inspect', bald: true });
+    colleague(30.95, 8.8, -1.5, 1.82, 0xd99e72, 0x3a2a1a,
+      { pose: 'reach', look: 'machine', shirt: 0x5a5148, noLogo: true });
+  }
+
+  /* --- док в восточном конце: ворота №1/№2, рохля, паллеты --- */
+  {
+    const wallM = cm(0xd6dade, .9, 0);
+    for (const [gz, num] of [[5.2, '1'], [10.4, '2']]) {
+      b3(.16, 4.4, 4.4, cm(0x2c4a72, .6, .3), HALL.x - .22, 2.2, gz);  // секционные ворота
+      for (let i = 0; i < 6; i++)
+        b3(.05, .07, 4.3, MAT.darkSteel, HALL.x - .33, .55 + i * .68, gz);
+      b3(.1, .5, 4.5, MAT.black, HALL.x - .3, 4.55, gz);               // уплотнитель
+      textPlane(num, .85, .85,
+        { w: 260, h: 260, bg: '#f4f5f6', fg: '#14181c', font: 'bold 190px Arial' },
+        HALL.x - .38, 5.55, gz, -Math.PI / 2);
+      const stripe = b3(.06, .16, 4.3, MAT.yellow, HALL.x - .34, 1.15, gz);
+      stripe.castShadow = false;
+    }
+    b3(.16, 2.3, 1.1, cm(0x1c5fc4, .6, .3), HALL.x - .22, 1.15, 13.6);  // синяя дверь
+    textPlane('DOK · PRÍJEM', 2.6, .5,
+      { w: 820, h: 158, bg: '#20262d', fg: '#ffffff', font: 'bold 84px Arial' },
+      HALL.x - .38, 6.6, 7.8, -Math.PI / 2);
+    // рохля (паллетная тележка) у ворот
+    const jack = new THREE.Group(); jack.position.set(42.6, 0, 7.6); jack.rotation.y = .7;
+    scene.add(jack);
+    for (const dx of [-.27, .27]) b3(.15, .06, 1.25, MAT.red, dx, .09, 0, jack);
+    b3(.5, .34, .34, MAT.red, 0, .28, -.62, jack);
+    const handle = c3(.035, 1.15, MAT.darkSteel, 0, .85, -.95, jack);
+    handle.rotation.x = .55;
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(.17, .03, 8, 20), MAT.black);
+    loop.position.set(0, 1.32, -1.22); loop.rotation.x = .55; jack.add(loop);
+    collide(41.9, 43.3, 6.9, 8.3);
+    for (const [x, z, ry] of [[43.2, 3.4, .1], [43.4, 12.3, -.15], [40.8, 13.8, .3]]) {
+      b3(1.25, .14, 1.1, cardboard2, x, .07, z, scene, ry);
+      crateStack(x, z, [MAT.crateGrey, MAT.blue, MAT.crateGrey], ry, false);
+    }
+    // южная стена с окнами (за складом и ANDON)
+    b3(HALL.x * 2, HALL.h, .3, wallM, 0, HALL.h / 2, HALL.zFront);
+    for (let x = -42; x <= 42; x += 8) {
+      const win = b3(3.4, 1.5, .07, new THREE.MeshBasicMaterial({ color: 0xcfe4f2 }),
+        x, 6.9, HALL.zFront - .18);
+      win.castShadow = false;
+    }
+    // колонны вдоль прохода и у северной стены
+    for (let x = -42; x <= 42; x += 12) {
+      b3(.55, HALL.h, .55, cm(0xc9ced2, .85, 0), x, HALL.h / 2, 4.55);
+      b3(.62, 1.1, .62, MAT.yellow, x, .55, 4.55);
+      collide(x - .34, x + .34, 4.21, 4.89);
+      b3(.55, HALL.h, .55, cm(0xc9ced2, .85, 0), x, HALL.h / 2, -10.6);
+    }
+  }
+
 }
 
 /* ---------------- маркер цели ---------------- */
@@ -1976,6 +2427,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE' && started && nearTarget()) doStep();
   if (e.code === 'KeyF' && started) goPhotoView();
   if (e.code === 'KeyG' && started) goOperatorView();
+  if (e.code === 'KeyH' && started) goHallView();
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => keys[e.code] = false);
@@ -1987,6 +2439,10 @@ document.getElementById('photo-btn').addEventListener('click', () => {
 document.getElementById('operator-btn').addEventListener('click', () => {
   if (!started) { overlay.style.display = 'none'; started = true; }
   goOperatorView();
+});
+document.getElementById('hall-btn').addEventListener('click', () => {
+  if (!started) { overlay.style.display = 'none'; started = true; }
+  goHallView();
 });
 
 /* виртуальный джойстик */
@@ -2057,6 +2513,7 @@ function movePlayer(dt) {
   const vz = (-cos * fwd - sin * strafe) * speed;
   const R = .36;
   const tryMove = (nx, nz) => {
+    if (player.eyeH > 3) return true;   // вид «Весь цех»: пролёт над оборудованием
     for (const c of colliders)
       if (nx > c.minX - R && nx < c.maxX + R && nz > c.minZ - R && nz < c.maxZ + R)
         return false;
@@ -2111,6 +2568,7 @@ function animate() {
 
   for (const f of fanBlades) f.rotation.z += dt * 9;   // вентиляторы
   for (const j of abbJoints) j.g.rotation.y = Math.sin(elapsed * .45 + j.phase) * .16; // ABB
+  for (const b of hallBlink) b.mat.emissiveIntensity = (Math.sin(elapsed * 2.6 + b.phase) > .25 ? 1.6 : .15);
 
   // коллеги: дыхание, покачивание, повороты головы, жест к панели
   for (const p of peopleIdle) {
@@ -2170,7 +2628,7 @@ function animate() {
   const moving = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD ||
     Math.abs(joy.x) > .1 || Math.abs(joy.y) > .1;
   if (moving && player.eyeH > EYE)
-    player.eyeH = Math.max(EYE, player.eyeH - dt * 1.1);
+    player.eyeH = Math.max(EYE, player.eyeH - dt * Math.max(1.1, (player.eyeH - EYE) * .55));
   camera.position.set(player.pos.x,
     player.eyeH + Math.sin(player.bob) * .035, player.pos.z);
   camera.rotation.order = 'YXZ';
