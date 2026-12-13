@@ -114,43 +114,42 @@ function flushFairy(){const g=new THREE.BufferGeometry();
 // Main open room x:-5..5 (W..E), z:-4.5..5 (N..S). Kitchen along NORTH
 // wall, stove at its east end, bathroom door right of the stove ->
 // bathroom annexe behind the north wall.
-// ENTRANCE GROUP (Sergey's correction): the hallway is its OWN small
-// enclosed room east of the living room (x 5..6.6, z -4.5..-0.95),
-// not part of one huge room. Entrance door in its north wall; exactly
-// opposite the door, across the hallway, stands the wardrobe with its
-// front facing the entering person. Behind the wardrobe is an
-// L-SHAPED wall: its east arm runs behind the wardrobe (z=-0.95,
-// x 5.08..6.58) and turns south into the long arm (x=5.08) that
-// separates hallway/bedroom from the living room. The way into the
-// living room is a side opening in the west hallway wall, beside the
-// wardrobe front -- you walk around the L-wall. Coats and bags are on
-// the hallway's east side wall. Shoe cabinet + fridge stand against
-// the L-wall on the LIVING side, fairy garland along the wall above
-// them, then the bedroom door with paper-chain garland, Olga's
-// paintings outside to its right, sofa beyond. Hallway ceiling is
-// lower (2.46) with a beam over the side opening, as in the photos.
+// ENTRANCE GROUP (rebuilt from Sergey's photo, frame composition):
+// player starts just inside the entrance door in the north wall,
+// west of the niche, looking south-east so the first frame repeats
+// the photo: tall wardrobe with black band LEFT in its niche (boxes
+// on top, coats on the wall further left, shoes + water pack by it),
+// the protruding end of the L-SHAPED wall in the CENTRE, shoe
+// cabinet (handbag + crisps) and magnet fridge RIGHT against the
+// wall, fairy garland sagging above them, bedroom door with paper
+// chain behind the fridge, sofa and window far beyond. The L-wall
+// runs behind the wardrobe (east arm z=-0.95) and turns south (long
+// arm x=5.08, protruding end pier at z=-2.25) separating the
+// hallway niche from the living room; the passage into the living
+// room goes beside the protrusion. Low hallway ceiling (2.46) and
+// beams over the entrance and the protrusion -- not one huge room.
 // Bedroom annexe east, bed visible straight from the door.
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(10,9.5),TM(floorTex,.55));
 floor.rotation.x=-Math.PI/2;floor.position.set(0,0,.25);floor.receiveShadow=true;scene.add(floor);
 plane(4.4,5.2,7.2,.005,2.8,TM(floorTex,.55),{rx:-Math.PI/2});           // bedroom floor
-plane(1.7,5.1,5.8,.006,-2.0,TM(floorTex,.55),{rx:-Math.PI/2});          // hallway niche floor
+plane(2.7,3.6,5.3,.006,-2.72,TM(floorTex,.55),{rx:-Math.PI/2});         // hallway vestibule + niche floor
 plane(4.0,3.5,2.4,.012,-6.25,TM(tileTex('#e8e2d8','#b8b0a2'),.35),{rx:-Math.PI/2}); // bath floor
 function wall(w,d,x,z,h=2.7,mat=wallM){return box(w,h,d,x,h/2,z,mat,{collide:true})}
-// north wall: bathroom door gap x .95..1.8; entrance door gap x 5.35..6.25
-// in the niche's north side wall
-wall(5.95,.16,-2.02,-4.58); wall(1.35,.16,2.48,-4.58); wall(2.2,.16,4.25,-4.58);
-wall(.45,.16,6.45,-4.58);
-box(.9,.62,.16,1.38,2.39,-4.58,wallM); box(.95,.62,.16,5.8,2.39,-4.58,wallM);
+// north wall: bathroom door gap x .95..1.8; entrance door gap
+// x 4.0..4.9, west of the wardrobe niche (photo camera position)
+wall(5.95,.16,-2.02,-4.58); wall(1.35,.16,2.48,-4.58); wall(.85,.16,3.58,-4.58);
+wall(1.78,.16,5.79,-4.58);
+box(.9,.62,.16,1.38,2.39,-4.58,wallM); box(.95,.62,.16,4.45,2.39,-4.58,wallM);
 box(.34,2.7,.5,2.32,1.35,-4.35,wallM,{collide:true}); // pillar by bathroom door
 // south + west walls
 wall(10.2,.16,0,5.08); wall(.16,9.7,-5.08,.25);
-// hallway west wall: solid north of the side opening (z -4.5..-2.8),
-// side opening beside the wardrobe front (z -2.8..-1.95, lintel above),
-// then the long south arm of the L-wall; east wall with bedroom door
-// gap z 1.15..2.05 and sofa wall south of it
-wall(.16,1.7,5.08,-3.65);
-box(.16,.5,.9,5.08,2.45,-2.38,wallM);
-wall(.16,3.1,5.08,-0.4); wall(.16,3.0,5.08,3.55); box(.16,.62,.95,5.08,2.39,1.6,wallM);
+// L-wall long arm x=5.08: protruding end pier at z=-2.25 (centre of
+// the photo frame), arm running south past shoe cabinet/fridge to
+// the bedroom door gap z 1.15..2.05, sofa wall south of it. North
+// of the pier is the open vestibule in front of the wardrobe niche;
+// the passage to the living room goes beside the pier.
+wall(.16,3.4,5.08,-0.55); wall(.16,3.0,5.08,3.55); box(.16,.62,.95,5.08,2.39,1.6,wallM);
+box(.36,2.7,.2,5.08,1.35,-2.25,wallM,{collide:true}); // protrusion end pier
 // east arm of the L-wall, directly behind the wardrobe
 wall(1.66,.16,5.83,-0.95);
 wall(.16,5.15,6.58,-2.0); // niche east back wall (coats + wardrobe)
@@ -161,16 +160,16 @@ wall(4.2,.16,2.4,-8.08); wall(.16,3.6,.32,-6.3); wall(.16,3.6,4.48,-6.3);
 // ceilings, attic slope over west side, beams across
 plane(10,9.5,0,2.72,.25,ceilM,{rx:Math.PI/2});
 plane(4.4,4.6,7.2,2.72,2.8,ceilM,{rx:Math.PI/2});
-plane(1.7,3.6,5.8,2.46,-2.72,ceilM,{rx:Math.PI/2}); // hallway ceiling, lower than living room
-box(1.7,.26,.3,5.8,2.34,-2.38,ceilM,{shadow:false}); // beam over the side opening
-box(1.7,.26,.3,5.8,2.34,-4.32,ceilM,{shadow:false}); // beam over the entrance
+plane(2.7,3.6,5.3,2.46,-2.72,ceilM,{rx:Math.PI/2}); // hallway ceiling, lower than living room
+box(2.7,.26,.3,5.3,2.34,-2.25,ceilM,{shadow:false}); // beam over the protrusion/passage
+box(2.7,.26,.3,5.3,2.34,-4.32,ceilM,{shadow:false}); // beam over the entrance
 plane(4.2,3.6,2.4,2.72,-6.3,ceilM,{rx:Math.PI/2});
 const slope=plane(3.4,9.5,-4.15,2.05,.25,ceilM,{rx:Math.PI/2}); slope.rotation.set(Math.PI/2,0,.66);
 const slopeB=plane(2.4,3.5,1.2,2.2,-6.3,TM(tileTex('#efe9df','#cfc6b8'),.5),{rx:Math.PI/2}); slopeB.rotation.set(Math.PI/2,0,-.6);
 for(const bz of[-3.2,-.6,2.0,4.2])box(10,.3,.34,0,2.56,bz,ceilM,{shadow:false});
 for(const [lx,lz]of[[-1.6,-3.4],[.4,.6],[3.7,-3.4],[7.2,2.6],[2.4,-6.2]]){
  cyl(.26,.32,.09,lx,2.66,lz,M(0xfff3dd,.5,0,{emissive:0xffd9a0,emissiveIntensity:.9}),{shadow:false})}
-cyl(.24,.3,.08,5.8,2.42,-3.35,M(0xfff3dd,.5,0,{emissive:0xffd9a0,emissiveIntensity:.9}),{shadow:false}); // hallway ceiling lamp
+cyl(.24,.3,.08,5.3,2.42,-3.35,M(0xfff3dd,.5,0,{emissive:0xffd9a0,emissiveIntensity:.9}),{shadow:false}); // hallway ceiling lamp
 function windowUnit(x,z,ry,w=1.7,curtain='tulle'){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
  plane(w,1.55,0,1.62,0,M(0x16202e,.2,.3,{emissive:0x24344a,emissiveIntensity:.55}),{parent:g});
  box(w+.12,.08,.07,0,2.43,0,white,{parent:g});box(w+.12,.08,.07,0,.82,0,white,{parent:g});
@@ -208,10 +207,11 @@ function flowers(x,y,z){cyl(.055,.04,.24,x,y+.12,z,glassM,{shadow:false});
 
 // ---------- hallway niche: entrance, coats, wardrobe behind protrusion ----------
 (function hall(){
- // entrance door in the niche's north side wall, mat inside before it
- box(.92,2.1,.08,5.8,1.05,-4.5,TM(woodTex,.7),{collide:true});
- sph(.035,5.46,1.05,-4.4,chrome);box(.16,.03,.03,5.53,1.05,-4.4,chrome);
- plane(.85,1.1,5.8,.015,-3.82,M(0x2a2a2e,.98),{rx:-Math.PI/2});
+ // entrance door in the north wall west of the niche, mat inside;
+ // player starts here, first frame = Sergey's photo
+ box(.92,2.1,.08,4.45,1.05,-4.5,TM(woodTex,.7),{collide:true});
+ sph(.035,4.11,1.05,-4.4,chrome);box(.16,.03,.03,4.18,1.05,-4.4,chrome);
+ plane(.85,1.1,4.45,.015,-3.82,M(0x2a2a2e,.98),{rx:-Math.PI/2});
  // coats on the niche east back wall, bags/boxes/boots under them
  box(.05,.22,1.15,6.46,1.95,-3.55,darkWood);
  for(let i=0;i<3;i++){const cz=-3.9+i*.36;
@@ -220,16 +220,17 @@ function flowers(x,y,z){cyl(.055,.04,.24,x,y+.12,z,glassM,{shadow:false});
  bag(6.22,-4.18,0xe8e2d4,.2,1.05);bag(6.26,-3.6,0xf2d13c,-.2,.95);bag(6.2,-3.05,0xe8e2d4,.5,.9);
  box(.36,.32,.42,6.18,.16,-2.66,M(0xb08a5a,.95),{ry:.15});
  shoes(6.02,-3.32,.4,0x3a3a40);shoes(5.95,-2.95,-.5,0x1c1c20);
- // wardrobe exactly opposite the entrance door, front facing the
- // entering person (north), L-wall directly behind it, boxes on top
+ // wardrobe LEFT in its niche, front facing north toward the
+ // entrance, L-wall directly behind it, boxes on top
  box(1.3,2.15,.62,5.8,1.08,-1.59,TM(woodTex,.65),{collide:true});
  box(1.05,.3,.04,5.8,1.12,-1.92,black);
  cyl(.012,.012,.3,5.58,1.12,-1.95,chrome,{rz:Math.PI/2,shadow:false});
  cyl(.012,.012,.3,6.02,1.12,-1.95,chrome,{rz:Math.PI/2,shadow:false});
  box(.58,.2,.5,5.5,2.26,-1.59,M(0x5a7a9a,.9));box(.5,.18,.44,6.12,2.25,-1.59,M(0xd8a8b8,.9));
- shoes(6.18,-2.72,-.3);shoes(5.38,-3.0,.9,0x1c1c20);
- for(let i=0;i<6;i++)cyl(.045,.045,.3,6.22+(i%3)*.1,.15,-2.42+Math.floor(i/3)*.1,glassM,{shadow:false});
- box(.36,.3,.44,5.38,.15,-3.38,M(0xb08a5a,.95),{ry:.2});box(.32,.26,.4,5.4,.43,-3.36,M(0xc09a68,.95),{ry:-.1});
+ shoes(6.05,-2.18,-.3,0x1c1c20);shoes(5.55,-2.22,.4,0x1c1c20); // black shoes under wardrobe front
+ shoes(4.72,-2.88,.55);                                       // sneakers, photo foreground
+ for(let i=0;i<6;i++)cyl(.045,.045,.3,5.5+(i%3)*.1,.15,-2.5+Math.floor(i/3)*.1,glassM,{shadow:false}); // water pack by pier
+ box(.36,.3,.44,4.32,.15,-1.62,M(0xb08a5a,.95),{ry:.2});box(.32,.26,.4,4.34,.43,-1.6,M(0xc09a68,.95),{ry:-.1}); // boxes before shoe cabinet
  // shoe cabinet against the protrusion, living-room side
  box(.36,1.02,.92,4.74,.51,-.55,white,{collide:true});
  box(.02,.03,.84,4.55,.72,-.55,M(0xcccccc,.6),{shadow:false});
@@ -241,14 +242,13 @@ function flowers(x,y,z){cyl(.055,.04,.24,x,y+.12,z,glassM,{shadow:false});
  box(.04,1.13,.8,4.99,1.95,.28,darkWood);
  // fairy garland sagging along the protrusion wall above shoe/fridge,
  // continuing to the bedroom door (photo 2)
- garland(4.92,2.42,-1.85,4.92,2.35,-.9,.22,18);
+ garland(4.9,2.42,-2.2,4.92,2.35,-.9,.24,20);
  garland(4.92,2.35,-.9,4.92,2.35,.95,.26,24);
  garland(4.92,2.35,.95,4.92,2.42,2.15,.12,16);
- // purple bin + yellow Billa bag + bottles in the hallway, west side
- // by the entrance (photo 3)
- box(.36,.42,.3,5.34,.21,-4.18,M(0x8a6fc9,.9),{collide:true});
- bag(5.34,-3.74,0xf2d13c,-.3,.95);
- bottle(5.26,0,-3.44,0x2a1a12,.3,.045);bottle(5.38,0,-3.32,0x1c2a1c,.3,.045);
+ // purple bin + yellow Billa bag + bottles beside the entrance door
+ box(.36,.42,.3,3.72,.21,-4.2,M(0x8a6fc9,.9),{collide:true});
+ bag(3.74,-3.78,0xf2d13c,-.3,.95);
+ bottle(3.66,0,-3.48,0x2a1a12,.3,.045);bottle(3.78,0,-3.36,0x1c2a1c,.3,.045);
 })();
 // fridge in a row with shoe cabinet against the protrusion, front west
 (function fridge(){
@@ -478,7 +478,7 @@ function flowers(x,y,z){cyl(.055,.04,.24,x,y+.12,z,glassM,{shadow:false});
 flushFairy();
 
 // ---------- controls ----------
-const player={x:5.8,z:-3.95,yaw:Math.PI,pitch:-.04,vx:0,vz:0,bob:0}; // at the entrance door, facing south: wardrobe exactly ahead, coats left, side opening right
+const player={x:4.45,z:-4.02,yaw:Math.PI+.2,pitch:-.05,vx:0,vz:0,bob:0}; // at the entrance door, first frame = photo: wardrobe left in niche, wall protrusion centre, shoe cabinet + fridge right, bedroom door and sofa beyond
 const keys={};let locked=false,started=false;
 addEventListener('keydown',e=>keys[e.code]=true);
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -514,7 +514,7 @@ function collide(nx,nz){const r=.26;
 function roomName(x,z){
  if(z<-4.5)return'Ванная 🛁';
  if(x>5.1&&z>.55)return'Спальня 🌙';
- if(x>4.9&&z<.55)return'Прихожая 🧥';
+ if((x>3.6&&z<-2.2)||(x>4.9&&z<.55))return'Прихожая 🧥';
  if(z<-2.7&&x<2.6)return'Кухня 🍳';
  if(z>3.3&&x<.4)return'Столовая · мольберт Ольги 🎨';
  return'Гостиная 🛋️'}
@@ -527,27 +527,26 @@ function drawPlan(){const W=340,H=244,s=16.5,ox=88,oz=8;
  rect(-5,-4.5,5,5,'#4a3826');            // main room
  rect(5,.52,9.4,5,'#6a3a3a');            // bedroom
  rect(.4,-8,4.4,-4.5,'#3a5a6a');         // bathroom
- rect(5,-4.5,6.6,-.95,'#5c4a34');        // enclosed hallway room
+ rect(3.95,-4.5,6.6,-.95,'#5c4a34');     // hallway vestibule + wardrobe niche
  rect(-5,-4.5,2.6,-2.7,'#7a5c34');       // kitchen zone
  plan.strokeStyle='#e8d8c0';plan.lineWidth=2;
  plan.strokeRect(X(-5),Z(-4.5),10*s,9.5*s);
  plan.strokeRect(X(5),Z(.52),4.4*s,4.48*s);
  plan.strokeRect(X(.4),Z(-8),4*s,3.5*s);
- plan.strokeRect(X(5),Z(-4.5),1.6*s,3.55*s);
- // L-wall: west hallway wall with side opening beside the wardrobe,
- // east arm behind the wardrobe, long arm south past shoe/fridge
+ plan.strokeRect(X(3.95),Z(-4.5),2.65*s,3.55*s);
+ // L-wall: protruding end pier, long arm south past shoe/fridge to
+ // the bedroom door, east arm behind the wardrobe
  plan.strokeStyle='#f0dcc0';plan.lineWidth=4;plan.beginPath();
- plan.moveTo(X(5.08),Z(-4.5));plan.lineTo(X(5.08),Z(-2.8));plan.stroke();
- plan.beginPath();plan.moveTo(X(5.08),Z(-1.95));plan.lineTo(X(5.08),Z(1.15));plan.stroke();
+ plan.moveTo(X(5.08),Z(-2.25));plan.lineTo(X(5.08),Z(1.15));plan.stroke();
  plan.beginPath();plan.moveTo(X(5.08),Z(-.95));plan.lineTo(X(6.58),Z(-.95));plan.stroke();
  plan.lineWidth=2;plan.beginPath();plan.moveTo(X(5.08),Z(2.05));plan.lineTo(X(5.08),Z(5));plan.stroke();
- rect(5.15,-1.9,6.45,-1.28,'#a87c50');   // wardrobe opposite entrance
+ rect(5.15,-1.9,6.45,-1.28,'#a87c50');   // wardrobe in niche, left of protrusion
  rect(4.56,-1.01,4.92,-.09,'#cfc4ae');   // shoe cabinet
  rect(4.28,.18,4.94,.92,'#e8e2d4');      // fridge
  rect(4.0,2.2,4.9,4.5,'#3a3a42');        // sofa
  plan.fillStyle='#f0dcc0';plan.font='13px sans-serif';
  plan.fillText('ванная',X(.7),Z(-7.2));plan.fillText('кухня',X(-4.6),Z(-3.9));
- plan.fillText('прихожая',X(5.02),Z(-4.12));plan.fillText('гостиная',X(-2.2),Z(.6));
+ plan.fillText('прихожая',X(4.02),Z(-4.12));plan.fillText('гостиная',X(-2.2),Z(.6));
  plan.fillText('столовая',X(-4.6),Z(4.6));plan.fillText('спальня',X(6.2),Z(1.3));
  const px=X(player.x),pz=Z(player.z);
  plan.strokeStyle='#ffd76a';plan.lineWidth=3;plan.beginPath();plan.moveTo(px,pz);
