@@ -354,9 +354,10 @@ function oldHouse(x, z, w, d, floors, rotY = 0, shop = false) {
   collide(x, z, cw, cd);
   return g;
 }
-/* площадь Mierové námestie по фото: вытянутая трапеция, брусчатка,
-   круглый фонтан с тёмной изогнутой стеной, газон, ряды деревьев,
-   пастельные дома 2-3 этажа с красными крышами, кафе с зонтиками */
+/* площадь Mierové námestie по спутниковому фото: длинная вытянутая
+   площадь север-юг, южный конец шире северного, круглый фонтан в
+   северной части, газон-аллея с деревьями вдоль восточной стороны,
+   плотные дома с красными крышами по обеим сторонам */
 {
   const cobbleTex = canvasTex(256, 256, (g) => {
     g.fillStyle = '#b3a58c'; g.fillRect(0, 0, 256, 256);
@@ -367,17 +368,18 @@ function oldHouse(x, z, w, d, floors, rotY = 0, shop = false) {
   });
   cobbleTex.wrapS = cobbleTex.wrapT = THREE.RepeatWrapping; cobbleTex.repeat.set(14, 10);
   const shape = new THREE.Shape();
-  shape.moveTo(-40, -23); shape.lineTo(18, -23); shape.lineTo(24, 23); shape.lineTo(-34, 23); shape.closePath();
+  shape.moveTo(-15, 42); shape.lineTo(15, 42); shape.lineTo(21, -34); shape.lineTo(-21, -34); shape.closePath(); /* shape y = -worldZ */
   const plaza = new THREE.Mesh(new THREE.ShapeGeometry(shape),
     new THREE.MeshStandardMaterial({ map: cobbleTex, roughness: 1 }));
   plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.14; plaza.receiveShadow = true;
   scene.add(plaza);
-  /* газон между фонтаном и столбом, как на фото */
-  box(17, 0.22, 11, mat(0x5d9a3e, 1), -7, 0.16, 0, scene, false);
-  box(17.6, 0.18, 11.6, mat(0xd8d2c2, 1), -7, 0.1, 0, scene, false);
-  collide(-7, 0, 17.4, 11.4);
+  /* газон-аллея вдоль восточной стороны площади, как на спутнике:
+     полоса травы с дорожкой и рядом деревьев, по ней можно гулять */
+  box(7.6, 0.18, 44.6, mat(0xd8d2c2, 1), 10.5, 0.1, -14, scene, false);
+  box(7, 0.22, 44, mat(0x5d9a3e, 1), 10.5, 0.16, -14, scene, false);
+  box(2.4, 0.26, 44, mat(0xcabfa4, 1), 10.5, 0.18, -14, scene, false); /* дорожка аллеи */
   /* круглый фонтан с водопадом и тёмной стеной с надписью Марка Аврелия */
-  const fg = new THREE.Group(); fg.position.set(-25, 0, 0); scene.add(fg);
+  const fg = new THREE.Group(); fg.position.set(-4, 0, -27); scene.add(fg); /* фонтан в северной части */
   cyl(5.2, 5.5, 0.85, mat(0x2e3236, 0.55, 0.25), 0, 0.55, 0, fg, 36);
   const water = cyl(4.85, 4.85, 0.16, new THREE.MeshStandardMaterial({
     color: 0x2e6f9e, roughness: 0.12, metalness: 0.15 }), 0, 1.0, 0, fg, 36);
@@ -402,31 +404,34 @@ function oldHouse(x, z, w, d, floors, rotY = 0, shop = false) {
     new THREE.CylinderGeometry(7.6, 7.6, 1.7, 40, 1, true, Math.PI * 0.72, Math.PI * 0.62),
     new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.6, side: THREE.DoubleSide }));
   arcWall.position.y = 0.95; arcWall.castShadow = true; fg.add(arcWall);
-  collide(-25, 0, 11.6, 11.6);
+  collide(-4, -27, 11.6, 11.6);
 }
-for (let x = -34; x <= 18; x += 10.5) {
-  if (Math.abs(x + 13) > 6) oldHouse(x, -29, rr(8.5, 10), 10, 3, 0, true);  /* разрыв под городскую башню */
-  if (x < 2) oldHouse(x, 29, rr(8.5, 10), 10, 3, Math.PI, true);
-}
-for (let z = -18; z <= 18; z += 11) {
-  if (Math.abs(z) > 6) oldHouse(-40, z, 10, 9, 3, Math.PI / 2, true);
-}
-/* восточный ряд площади — под замком, как на фото; севернее открыт вид на фарский костёл */
-oldHouse(25, -1, 10, 9, 3, -Math.PI / 2, true);
+/* плотные дома по обеим сторонам площади, как на карте: восточный ряд
+   фасадами на запад; западную сторону занимают костёл и Mestský úrad */
+for (let z = -36; z <= 12; z += 11) oldHouse(25.5, z, rr(8.5, 10), 10, 3, -Math.PI / 2, true);
+oldHouse(-25.5, -36, 9.5, 10, 3, Math.PI / 2, true);
+oldHouse(-25.5, 30, 9.5, 10, 3, Math.PI / 2, true);
+/* северный конец площади закрыт домами, южный — башня с часами */
+oldHouse(-16, -51, 9, 9, 3, 0, true);
+oldHouse(-2, -51, 10, 9, 3, 0, true);
+oldHouse(12, -51, 9, 9, 3, 0, true);
+oldHouse(-16, 48, 9, 9, 3, Math.PI, true);   /* по бокам башни с аркой */
+oldHouse(13, 48, 9, 9, 3, Math.PI, true);
 /* улочки старого города */
 for (let z = -52; z <= 52; z += 11) {
-  if (Math.abs(z) > 30) { oldHouse(-38, z, 9, 9, 3, Math.PI / 2); oldHouse(22, z + 5, 9, 9, 2, -Math.PI / 2); }
+  if (z < -30) oldHouse(-38, z, 9, 9, 3, Math.PI / 2);   /* юго-запад — синагога и Štúrovo */
 }
 for (let x = -30; x <= 24; x += 11) {
-  oldHouse(x, -52, 9.5, 9, 3, 0); oldHouse(x + 5, 52, 9.5, 9, 2, Math.PI);
+  if (x < -24 || x > 10) oldHouse(x, -52, 9.5, 9, 3, 0);
+  if (x < -20 || x > 14) oldHouse(x + 5, 52, 9.5, 9, 2, Math.PI); /* улица от арки к Štúrovo свободна */
   oldHouse(x, -82, 9.5, 9, 2, 0); oldHouse(x + 5, 82, 9.5, 9, 3, Math.PI);
 }
 
-/* пиаристский костёл св. Франциска Ксаверия по фото: белый фасад с жёлтыми
-   пилястрами, ДВЕ башни с чёрными луковичными куполами, рядом длинное
-   жёлтое здание гимназии вдоль площади */
+/* Kostol sv. Františka Xaverského по карте: западная сторона площади,
+   фасад с жёлтыми пилястрами смотрит на восток, ДВЕ башни с чёрными
+   луковичными куполами; рядом севернее — Jezuitský kláštor / Mestský úrad */
 {
-  const g = new THREE.Group(); g.position.set(13, 0, 33); scene.add(g);
+  const g = new THREE.Group(); g.position.set(-27.5, 0, 16); g.rotation.y = -Math.PI / 2; g.scale.setScalar(0.78); scene.add(g);
   const white = mat(0xf6f1e2), yellow = mat(0xe8c96a), dark = mat(0x23272c, 0.55, 0.25);
   box(14, 12, 22, white, 0, 6, 1, g);                       /* неф */
   roof(15, 5.5, 23, mat(0x4c5257, 0.8), 0, 12, 1, g);       /* тёмно-серая крыша */
@@ -461,20 +466,63 @@ for (let x = -30; x <= 24; x += 11) {
   }
   for (let i = 0; i < 4; i++)                               /* окна нефа сбоку */
     box(0.16, 4.2, 1.5, mat(0x40586e, 0.25, 0.2), -7.06, 6.4, -5 + i * 5.2, g, false);
-  collide(13, 33, 15.5, 25);
-  /* длинное жёлтое здание гимназии восточнее костёла */
-  const gym = new THREE.Group(); gym.position.set(27.5, 0, 17); scene.add(gym);
+  collide(-27.5, 16, 19.5, 12);
+  /* Mestský úrad — длинное жёлтое здание рядом с костёлом, как на фото */
+  const gym = new THREE.Group(); gym.position.set(-27, 0, -8); scene.add(gym);
   box(11, 12.5, 26, mat(0xe9c65e), 0, 6.25, 0, gym);
   roof(12, 4, 27, mat(0x4c5257, 0.8), 0, 12.5, 0, gym);
-  windowsOn(21.9, 2.4, 17, 24, 4, -Math.PI / 2);
-  collide(27.5, 17, 11.6, 26.6);
+  windowsOn(-21.9, 2.4, -8, 24, 4, Math.PI / 2);
+  box(0.3, 3.4, 2.8, mat(0x3c2c1c), 5.6, 1.7, 0, gym, false);         /* вход с площади */
+  box(1.4, 0.35, 3.8, mat(0xcac2ae), 6.2, 0.18, 0, gym, false);       /* ступени */
+  const uradTex = canvasTex(1024, 128, (c) => {
+    c.fillStyle = '#274156'; c.fillRect(0, 0, 1024, 128);
+    c.fillStyle = '#ffe9b8'; c.font = 'bold 72px Arial';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('MESTSKÝ ÚRAD', 512, 68);
+  });
+  const uradSign = new THREE.Mesh(new THREE.PlaneGeometry(11, 1.35),
+    new THREE.MeshStandardMaterial({ map: uradTex, roughness: 0.7 }));
+  uradSign.position.set(-21.82, 4.1, -8); uradSign.rotation.y = Math.PI / 2; scene.add(uradSign);
+  cyl(0.05, 0.05, 4.6, mat(0x8a9299, 0.5, 0.6), 4.2, 14.6, 0, gym, 7);  /* флагшток */
+  box(0.08, 0.42, 2.3, mat(0xf2f2f2), 4.2, 16.5, 1.18, gym, false);   /* флаг Словакии */
+  box(0.08, 0.42, 2.3, mat(0x2a4d8f), 4.2, 16.08, 1.18, gym, false);
+  box(0.08, 0.42, 2.3, mat(0xc23b30), 4.2, 15.66, 1.18, gym, false);
+  collide(-27, -8, 11.6, 26.6);
+  label('Mestský úrad', -27, 20.5, -8, 0.62);
 }
-/* городская башня (Mestská veža) по фото: белая, зелёный шпиль, часы,
-   арка-проход; стоит у северного входа на площадь на оси столба */
+/* Mestská veža с часами южнее Mierové námestie, как на карте; под
+   башней — АРКА, сквозной пешеходный проход на Štúrovo námestie.
+   Коллизии только у боковых пилонов. */
 {
-  const g = new THREE.Group(); g.position.set(-13, 0, -41); scene.add(g);
-  box(6.4, 19, 6.4, mat(0xf2ecdc), 0, 9.5, 0, g);
-  box(7.4, 1.1, 7.4, mat(0xd8cbae), 0, 19.4, 0, g);          /* карниз */
+  /* улица сквозь арку: от площади на юг к Štúrovo námestie */
+  box(8.6, 0.12, 30, walkMat, -2, 0.06, 49, scene, false);
+  box(6.4, 0.16, 30, mat(0x8d8474, 1), -2, 0.08, 49, scene, false); /* брусчатка прохода */
+  const g = new THREE.Group(); g.position.set(-2, 0, 48); scene.add(g);
+  const stone = mat(0xd8cbae), plaster = mat(0xf2ecdc);
+  for (const s of [-1, 1]) box(1.7, 7, 6.4, plaster, s * 2.35, 3.5, 0, g); /* пилоны арки */
+  box(6.4, 12, 6.4, plaster, 0, 13, 0, g);                    /* тело башни над аркой */
+  box(7.4, 1.1, 7.4, stone, 0, 19.4, 0, g);                   /* карниз */
+  /* свод арки: полуцилиндр внутри прохода */
+  const vault = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.52, 1.52, 6.4, 20, 1, true, Math.PI / 2, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.95, side: THREE.DoubleSide }));
+  vault.rotation.x = Math.PI / 2; vault.position.y = 5.5; vault.receiveShadow = true; g.add(vault);
+  box(3.1, 0.35, 6.4, stone, 0, 7.05, 0, g, false);           /* перекрытие над сводом */
+  for (const fz of [-3.22, 3.22]) {                           /* каменные наличники арки с обеих сторон */
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.58, 0.3, 10, 24, Math.PI), stone);
+    ring.position.set(0, 5.5, fz); ring.castShadow = true; g.add(ring);
+    for (const s of [-1, 1]) box(0.55, 5.5, 0.35, stone, s * 1.72, 2.75, fz, g, false);
+    box(0.7, 0.9, 0.4, stone, 0, 7.25, fz, g, false);         /* замковый камень */
+  }
+  /* тёплый свет внутри арки: два фонаря под сводом */
+  const archLight = new THREE.PointLight(0xffc98a, 55, 17, 1.8);
+  archLight.position.set(0, 5.4, 0); g.add(archLight);
+  for (const lz of [-1.9, 1.9]) {
+    cyl(0.035, 0.035, 0.9, mat(0x2f383e, 0.6, 0.5), 0, 6.35, lz, g, 6);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfff3cf, emissive: 0xffd98a, emissiveIntensity: 2.2 }));
+    lamp.position.set(0, 5.85, lz); g.add(lamp);
+  }
   const cap = new THREE.Mesh(new THREE.ConeGeometry(5.0, 8.5, 4), mat(0x3f6b4e, 0.55, 0.25));
   cap.position.y = 24.2; cap.rotation.y = Math.PI / 4; cap.castShadow = true; g.add(cap);
   cyl(0.07, 0.07, 3, mat(0xd8b25a, 0.35, 0.8), 0, 29.6, 0, g, 6);
@@ -492,14 +540,30 @@ for (let x = -30; x <= 24; x += 11) {
     box(1.1, 2.4, 0.16, mat(0x40586e, 0.3, 0.2),
         Math.sin(ry) * 3.24, 11.5, Math.cos(ry) * 3.24, g, false).rotation.y = ry;
   }
-  /* арка ворот сквозь башню (север-юг) */
-  box(3.0, 4.6, 0.3, mat(0x2c2620), 0, 2.3, 3.22, g, false);
-  box(3.0, 4.6, 0.3, mat(0x2c2620), 0, 2.3, -3.22, g, false);
-  collide(-13, -41, 6.8, 6.8);
+  /* табличка над аркой со стороны площади */
+  const vezaTex = canvasTex(1024, 128, (c) => {
+    c.fillStyle = '#274156'; c.fillRect(0, 0, 1024, 128);
+    c.fillStyle = '#ffe9b8'; c.font = 'bold 68px Arial';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('MESTSKÁ VEŽA', 512, 68);
+  });
+  const vezaSign = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 0.62),
+    new THREE.MeshStandardMaterial({ map: vezaTex, roughness: 0.7 }));
+  vezaSign.position.set(0, 8.35, -3.26); vezaSign.rotation.y = Math.PI; g.add(vezaSign);
+  /* коллизии: только пилоны по бокам, проход шириной 3 м свободен */
+  collide(-2 - 2.35, 48, 1.7, 6.4);
+  collide(-2 + 2.35, 48, 1.7, 6.4);
+  /* столбики-болларды у обоих входов: пешком пройти можно, машине нельзя */
+  for (const bz of [43.4, 52.6]) {
+    cyl(0.3, 0.36, 0.95, mat(0x3a4248, 0.55, 0.5), -2, 0.48, bz, scene, 12);
+    cyl(0.31, 0.31, 0.16, mat(0xf2f2e8), -2, 0.78, bz, scene, 12);
+    collide(-2, bz, 0.75, 0.75);
+  }
+  label('Mestská veža', -2, 33.5, 48, 0.62);
 }
 /* чумной столб */
 {
-  const g = new THREE.Group(); g.position.set(6, 0, 0); scene.add(g);
+  const g = new THREE.Group(); g.position.set(-2, 0, 2); scene.add(g);
   box(3.4, 0.8, 3.4, mat(0xcac2ae), 0, 0.4, 0, g);
   cyl(0.34, 0.52, 10.5, mat(0xe2d6ba), 0, 6.2, 0, g, 12);   /* высокий тонкий столб, как на фото */
   box(1.5, 1.1, 1.5, mat(0xd8c9a4), 0, 11.9, 0, g);
@@ -515,15 +579,15 @@ for (let x = -30; x <= 24; x += 11) {
   }
   box(4.1, 0.16, 0.3, mat(0xd8c9a4), 0, 1.68, 1.85, g, false);
   box(4.1, 0.16, 0.3, mat(0xd8c9a4), 0, 1.68, -1.85, g, false);
-  collide(6, 0, 4.2, 4.2);
+  collide(-2, 2, 4.2, 4.2);
 }
-label('Mierové námestie', -8, 16, 0, 0.9);
+label('Mierové námestie', 0, 17, -12, 0.9);
 
 /* фарский костёл Narodenia Panny Márie по фото: бледно-жёлтый, белые
    контрфорсы, красная крыша, высокая башня с тёмным крутым шпилем,
    у подножия замковой скалы северо-восточнее площади */
 {
-  const g = new THREE.Group(); g.position.set(27, 0, -15); g.rotation.y = Math.PI / 2;  /* башня к площади, неф к скале */ scene.add(g);
+  const g = new THREE.Group(); g.position.set(30, 0, 38); g.rotation.y = Math.PI / 2; g.scale.setScalar(0.7);  /* башня к улице Farská, неф к скале */ scene.add(g);
   const pale = mat(0xf0dfae), white = mat(0xf7f3e6), dark = mat(0x2c3138, 0.55, 0.25);
   box(11, 10.5, 24, pale, 0, 5.25, 1, g);                    /* неф */
   roof(12, 4.6, 25, mat(0xa8482f), 0, 10.5, 1, g);           /* красная черепица */
@@ -553,9 +617,9 @@ label('Mierové námestie', -8, 16, 0, 0.9);
   const mini = new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.4, 8), dark);
   mini.position.set(0, 16.6, 11.5); mini.castShadow = true; g.add(mini);
   /* подпорная стена террасы, как на фото */
-  box(30, 3.2, 1.6, mat(0x9a8f7a, 1), 0, 0.4, -19.5, g);
-  collide(27, -15, 30, 13.5);
-  label('Farský kostol', 27, 38, -15, 0.85);
+  for (const s of [-1, 1]) box(12, 3.2, 1.6, mat(0x9a8f7a, 1), s * 9, 0.4, -19.5, g); /* разрыв под улицу Farská */
+  collide(30, 38, 21, 10);
+  label('Farský kostol', 30, 29, 38, 0.8);
 }
 
 /* ================= замок на скале + Брезина ================= */
@@ -616,7 +680,7 @@ const treeSpots = [];   /* [x,z,scale] — соберём в инстансы п
     const y = Math.max(0, 29 * (1 - (r / 82) ** 2)) - 4;
     treeSpots.push([x, z, rr(0.9, 1.7), y]);
   }
-  label('Brezina', 150, 52, -95, 1);
+  label('Brezina', 105, 42, 95, 1);
   /* дальние холмы вокруг */
   for (const [x, z, s, h] of [[-230, -160, 150, 46], [-250, 60, 170, 54], [-190, 220, 140, 40],
                               [60, -260, 190, 58], [250, 40, 160, 50], [120, 260, 180, 44], [-60, 280, 150, 38]]) {
@@ -680,6 +744,90 @@ for (let i = 0; i < 4; i++) {
 }
 label('Sídlisko', 0, 44, 130, 0.9);
 
+/* ================= Štúrovo námestie, синагога, Farská =================
+   По карте Сергея: за башней с аркой на юге — Štúrovo námestie,
+   юго-западнее костёла синагога с зелёным куполом, улица Farská
+   ведёт от площади на юго-восток к фарскому костёлу, рядом с башней
+   Barbakan dolnej brány, лес Брезины занимает юго-восток. */
+{
+  /* Štúrovo námestie — вторая площадь за аркой */
+  box(38, 0.14, 28, mat(0xb3a58c, 1), -6, 0.07, 76, scene, false);
+  box(20, 0.18, 12, mat(0x5d9a3e, 1), -12, 0.1, 82, scene, false);   /* газон */
+  cyl(3.1, 3.4, 0.8, mat(0x8d9aa4, 0.6, 0.2), -4, 0.45, 72, scene, 24); /* фонтан */
+  cyl(2.75, 2.75, 0.14, mat(0x2e6f9e, 0.15, 0.15), -4, 0.88, 72, scene, 24);
+  collide(-4, 72, 7, 7);
+  for (let z = 66; z <= 86; z += 6.7) treeSpots.push([8, z, rr(0.95, 1.25), 0]);
+  for (let x = -20; x <= 4; x += 8) treeSpots.push([x, 66.5, rr(0.9, 1.15), 0]);
+  oldHouse(20, 76, 9.5, 10, 3, -Math.PI / 2, true);
+  for (let x = -18; x <= 4; x += 11) oldHouse(x, 94, 9.5, 10, 3, Math.PI, true);
+  label('Štúrovo námestie', -6, 15, 76, 0.8);
+
+  /* синагога с зелёным куполом юго-западнее костёла */
+  const sg = new THREE.Group(); sg.position.set(-36, 0, 56); scene.add(sg);
+  box(14, 11, 18, mat(0xe8dcc0), 0, 5.5, 0, sg);
+  roof(15, 3.6, 19, mat(0x6e4a3a), 0, 11, 0, sg);
+  cyl(4.6, 5.0, 3.2, mat(0xe8dcc0), 0, 12.6, 0, sg, 16);             /* барабан купола */
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(4.9, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+    mat(0x4e7d68, 0.45, 0.35));
+  dome.scale.y = 1.25; dome.position.y = 14.2; dome.castShadow = true; sg.add(dome);
+  cyl(0.07, 0.07, 2.6, mat(0xd8b25a, 0.35, 0.8), 0, 21.2, 0, sg, 6);
+  for (let i = 0; i < 4; i++) {                                      /* арочные окна на восток */
+    box(0.18, 4.6, 1.5, mat(0x40586e, 0.3, 0.2), 7.06, 5.8, -6 + i * 4, sg, false);
+    const arch = cyl(0.75, 0.75, 0.18, mat(0x40586e, 0.3, 0.2), 7.06, 8.1, -6 + i * 4, sg, 14);
+    arch.rotation.z = Math.PI / 2;
+  }
+  box(0.35, 4.2, 2.6, mat(0x3c2c1c), 7.1, 2.1, 0, sg, false);        /* портал */
+  collide(-36, 56, 14.6, 18.6);
+  label('Synagóga', -36, 25, 56, 0.68);
+
+  /* Barbakan dolnej brány — круглая башня-бастион у арки */
+  const bb = new THREE.Group(); bb.position.set(12, 0, 58); scene.add(bb);
+  cyl(4.6, 5.2, 7.5, mat(0xd8cbae), 0, 3.75, 0, bb, 18);
+  const bbCap = new THREE.Mesh(new THREE.ConeGeometry(5.6, 4.2, 18), mat(0x8a4636));
+  bbCap.position.y = 9.6; bbCap.castShadow = true; bb.add(bbCap);
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2;
+    box(0.8, 1.6, 0.18, mat(0x40586e, 0.3, 0.2), Math.sin(a) * 4.85, 5.2, Math.cos(a) * 4.85, bb, false)
+      .rotation.y = a;
+  }
+  collide(12, 58, 9.6, 9.6);
+  label('Barbakan', 12, 15.5, 58, 0.58);
+
+  /* улица Farská: диагональ от юго-восточного угла площади к фарскому костёлу */
+  const farAngle = Math.atan2(12, 14);
+  const farWalk = box(8.6, 0.12, 21, walkMat, 20, 0.06, 34, scene, false);
+  farWalk.rotation.y = farAngle;
+  const farRoad = box(6.2, 0.16, 21, mat(0x8d8474, 1), 20, 0.08, 34, scene, false);
+  farRoad.rotation.y = farAngle;
+  const farTex = canvasTex(512, 128, (c) => {
+    c.fillStyle = '#274156'; c.fillRect(0, 0, 512, 128);
+    c.fillStyle = '#ffe9b8'; c.font = 'bold 76px Arial';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('Farská', 256, 68);
+  });
+  const farSign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15),
+    new THREE.MeshStandardMaterial({ map: farTex, roughness: 0.7 }));
+  farSign.position.set(15.5, 3.6, 28.5); farSign.rotation.y = -0.72; scene.add(farSign);
+  cyl(0.07, 0.07, 3.6, mat(0x3a4248, 0.6, 0.5), 15.5, 1.8, 28.5, scene, 8);
+  /* Artkino Metro — вывеска на восточном доме у Farská, как на карте */
+  const artTex = canvasTex(1024, 128, (c) => {
+    c.fillStyle = '#1c2430'; c.fillRect(0, 0, 1024, 128);
+    c.fillStyle = '#ffd76a'; c.font = 'bold 72px Arial';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('ARTKINO METRO', 512, 68);
+  });
+  const artSign = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1.05),
+    new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.7 }));
+  artSign.position.set(20.35, 4.3, 12); artSign.rotation.y = -Math.PI / 2; scene.add(artSign);
+
+  /* лес Брезины на юго-востоке */
+  for (let i = 0; i < 190; i++) {
+    const x = rr(52, 165), z = rr(38, 175);
+    if (Math.abs(z - 62) < 8 || Math.abs(z - 128) < 8) continue;
+    treeSpots.push([x, z, rr(1.1, 1.9), 0]);
+  }
+}
+
 /* окна старых домов — один инстанс */
 {
   const inst = new THREE.InstancedMesh(winGeo, winMat, windowMats.length);
@@ -705,12 +853,25 @@ const garlandPts = [];
     for (let i = 0; i < 7; i++) /* товары-огоньки на прилавке */
       garlandPts.push([x + Math.cos(rotY) * (-1.4 + i * 0.47) + Math.sin(rotY) * 1.5,
                        1.45, z - Math.sin(rotY) * (-1.4 + i * 0.47) + Math.cos(rotY) * 1.5]);
-    collide(x, z, 3.8, 3.2);
+    if (Math.abs(Math.sin(rotY)) > 0.5) collide(x, z, 3.2, 3.8); else collide(x, z, 3.8, 3.2);
   }
-  for (let x = -30; x <= 10; x += 6.5) { stall(x, -16, 0); stall(x, 16, Math.PI); }
-  for (let z = -8; z <= 8; z += 6.5) stall(-32, z, Math.PI / 2);
+  for (let z = -20; z <= 24; z += 6.5) stall(-16.5, z, Math.PI / 2);       /* западный ряд */
+  for (let z = -18; z <= 6; z += 6.5) stall(17, z, -Math.PI / 2);          /* восточный, у уряда */
+  for (let x = -12; x <= 8; x += 6.5) stall(x, 29, Math.PI);               /* южный ряд */
+  /* сцена с белым навесом у костёла, как на ночном фото */
+  {
+    const st = new THREE.Group(); st.position.set(12.5, 0, 15); scene.add(st);
+    box(9, 0.9, 7, mat(0x8a7a62), 0, 0.45, 0, st);
+    box(9.6, 0.35, 7.6, mat(0x6e5f4a), 0, 0.95, 0, st, false);
+    for (const [px, pz] of [[-4.2, -3.2], [4.2, -3.2], [-4.2, 3.2], [4.2, 3.2]])
+      cyl(0.14, 0.14, 5.2, mat(0xa83c32, 0.6, 0.3), px, 3.4, pz, st, 8);
+    const canopy = new THREE.Mesh(prismGeo(10.5, 2.2, 8.6),
+      new THREE.MeshStandardMaterial({ color: 0xf2ede2, roughness: 0.85, side: THREE.DoubleSide }));
+    canopy.position.y = 6.0; canopy.castShadow = true; st.add(canopy);
+    collide(12.5, 15, 9.6, 7.6);
+  }
   /* ёлка */
-  const g = new THREE.Group(); g.position.set(14.5, 0, 0); scene.add(g);
+  const g = new THREE.Group(); g.position.set(-3, 0, 20); scene.add(g); /* ёлка в южной части, между ларьками и костёлом */
   cyl(0.35, 0.5, 2.4, mat(0x5d4230), 0, 1.2, 0, g, 8);
   for (let i = 0; i < 5; i++) {
     const c = new THREE.Mesh(new THREE.ConeGeometry(4.6 - i * 0.78, 3.6, 12), mat(0x2c5a34, 1));
@@ -721,9 +882,9 @@ const garlandPts = [];
   star.position.y = 15.2; g.add(star);
   for (let i = 0; i < 130; i++) { /* игрушки и огоньки на ёлке */
     const t = rnd(), a = rnd() * Math.PI * 2, r = 4.4 * (1 - t * 0.82);
-    garlandPts.push([14.5 + Math.cos(a) * r, 2.6 + t * 11.6, Math.sin(a) * r]);
+    garlandPts.push([-3 + Math.cos(a) * r, 2.6 + t * 11.6, 20 + Math.sin(a) * r]);
   }
-  collide(14.5, 0, 5, 5);
+  collide(-3, 20, 5, 5);
   /* гирлянды через площадь — провисающие нити */
   function garland(x1, z1, x2, z2, h = 7.5) {
     const n = 26;
@@ -732,9 +893,28 @@ const garlandPts = [];
       garlandPts.push([x1 + (x2 - x1) * t, h - Math.sin(t * Math.PI) * 1.5, z1 + (z2 - z1) * t]);
     }
   }
-  garland(-32, -16, 12, -16); garland(-32, 16, 12, 16);
-  garland(-32, -16, -32, 16); garland(-20, -20, 14.5, 0, 9.5); garland(14.5, 0, -20, 20, 9.5);
-  garland(14.5, 0, 20, -14, 9.5); garland(14.5, 0, 20, 14, 9.5);
+  garland(-16.5, -20, -16.5, 24); garland(17, -18, 17, 6);
+  garland(-16.5, -20, 17, -18); garland(-16.5, 24, -3, 20, 9.5); garland(-3, 20, 12.5, 15, 9.5);
+  garland(-3, 20, -2, 2, 9.5); garland(-2, 2, -4, -27, 9.5);
+  /* деревья площади в сине-белых гирляндах, как на ночном фото */
+  const icyPts = [];
+  const garlandTrees = [];
+  for (let z = -34; z <= 6; z += 6.7) garlandTrees.push([10.5, z]);
+  for (let z = -32; z <= 24; z += 8) garlandTrees.push([-19.5, z]);
+  for (const [tx, tz] of garlandTrees)
+    for (let i = 0; i < 42; i++) {
+      const t = i / 42, a = t * Math.PI * 7, r = 1.75 * (1 - t * 0.45);
+      icyPts.push(tx + Math.cos(a) * r, 2.4 + t * 3.4, tz + Math.sin(a) * r);
+    }
+  for (let i = 0; i < 40; i++) { /* светящийся круг на башне с часами */
+    const a = i / 40 * Math.PI * 2;
+    icyPts.push(-2 + Math.cos(a) * 2.1, 13.8 + Math.sin(a) * 2.1, 44.72);
+  }
+  const icyGeo = new THREE.BufferGeometry();
+  icyGeo.setAttribute('position', new THREE.Float32BufferAttribute(icyPts, 3));
+  scene.add(new THREE.Points(icyGeo, new THREE.PointsMaterial({
+    color: 0xbfe4ff, size: 0.34, transparent: true, opacity: 0.95,
+    blending: THREE.AdditiveBlending, depthWrite: false })));
   /* светящиеся точки гирлянд */
   const pos = new Float32Array(garlandPts.length * 3);
   const col = new Float32Array(garlandPts.length * 3);
@@ -751,7 +931,7 @@ const garlandPts = [];
     blending: THREE.AdditiveBlending, depthWrite: false }));
   scene.add(pts);
   const warm = new THREE.PointLight(0xffc98a, 500, 75, 1.8);
-  warm.position.set(-8, 9, 0); scene.add(warm);
+  warm.position.set(0, 9, 2); scene.add(warm);
 }
 
 /* ================= набережная, велодорожка, уличная мебель ================= */
@@ -761,14 +941,8 @@ box(5, 0.14, 400, mat(0xcac2ae, 1), -57.5, 0.07, 0, scene, false);      /* пр�
 for (let z = -180; z <= 180; z += 24) if (Math.abs(z) > 10) treeSpots.push([-50.5, z + rr(-3, 3), rr(0.9, 1.3), 0]);
 for (let z = -160; z <= 160; z += 32) if (Math.abs(z) > 12) treeSpots.push([-116, z, rr(1, 1.5), 0]);
 /* ряды деревьев по краям площади и кафе-зонтики у фасадов, как на фото */
-for (let z = -19; z <= 19; z += 6.3) {
-  if (Math.abs(z) > 3) treeSpots.push([-34.5, z, rr(0.95, 1.2), 0]);
-  if (z < 2 || z > 14) treeSpots.push([19.5, z, rr(0.95, 1.2), 0]);
-}
-for (let x = -28; x <= 6; x += 8.5) {
-  treeSpots.push([x, -20.5, rr(0.9, 1.15), 0]);
-  if (x < 0) treeSpots.push([x, 20.5, rr(0.9, 1.15), 0]);
-}
+for (let z = -34; z <= 6; z += 6.7) treeSpots.push([10.5, z, rr(0.95, 1.2), 0]);   /* аллея у восточной стороны */
+for (let z = -32; z <= 24; z += 8) treeSpots.push([-19.5, z, rr(0.9, 1.15), 0]);   /* западный ряд */
 {
   const umbMat = [mat(0xf2ead2, 0.9), mat(0x7fa8c4, 0.9), mat(0xd8e4ee, 0.9)];
   function cafe(x, z) {
@@ -783,16 +957,14 @@ for (let x = -28; x <= 6; x += 8.5) {
     }
     collide(x, z, 2.6, 2.6);
   }
-  for (let x = -27; x <= 9; x += 9) cafe(x, -19.2);
-  for (let x = -27; x <= -9; x += 9) cafe(x, 19.2);
-  cafe(19.8, 13.5); cafe(19.8, 4.5);
+  cafe(-12, -36); cafe(15, -24); cafe(-18, -27); cafe(6, 25); cafe(-13, 12);
 }
 /* деревья по городу */
 for (let i = 0; i < 130; i++) {
   const x = rr(-45, 95), z = rr(-175, 175);
   if (Math.abs(x + 48) < 8 || Math.abs(x - 38) < 8 || Math.abs(z) < 8 ||
       Math.abs(Math.abs(z) - 62) < 8 || Math.abs(Math.abs(z) - 128) < 8) continue;
-  if (x > -42 && x < 26 && Math.abs(z) < 36) continue;                  /* площадь */
+  if (x > -30 && x < 36 && z > -58 && z < 48) continue;                 /* площадь и старый город */
   if ((x - 58) ** 2 + (z + 34) ** 2 < 1600) continue;                   /* скала */
   treeSpots.push([x, z, rr(0.8, 1.4), 0]);
 }
@@ -851,7 +1023,7 @@ for (let i = 0; i < 130; i++) {
     cyl(0.26, 0.22, 0.65, mat(0x3f5a44, 0.7, 0.3), 1.7, 0.33, 0.2, g, 10); /* урна */
   }
   for (let z = -150; z <= 150; z += 30) if (Math.abs(z) > 12) bench(-56.5, z, -Math.PI / 2);
-  bench(-16, -9.5, 0); bench(-16, 9.5, Math.PI); bench(11, -9.5, 0); bench(11, 9.5, Math.PI);
+  bench(5.5, -24, Math.PI / 2); bench(5.5, -8, Math.PI / 2); bench(5.5, 8, Math.PI / 2); bench(-11, -18, -Math.PI / 2); bench(-11, 10, -Math.PI / 2);
   bench(-18, 44, 0); bench(20, -44, Math.PI);
 }
 /* лебеди и лодки на Ваге */
@@ -900,7 +1072,7 @@ for (let i = 0; i < 22; i++) {
   body.scale.set(1, 0.85, 1.35); body.position.y = 0.2; g.add(body);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 7), mat(0x5a6a72));
   head.position.set(0, 0.36, 0.2); g.add(head);
-  g.position.set(rr(-31, 12), 0.15, rr(-13, 13));
+  g.position.set(rr(-14, 12), 0.15, rr(-34, 27));
   scene.add(g);
   pigeons.push({ g, head, a: rnd() * 6.28, t: rnd() * 4, fly: 0 });
 }
@@ -1000,8 +1172,8 @@ for (let i = 0; i < 9; i++) {
 }
 /* машина игрока */
 const playerCar = makeCar(0xc23b30);
-playerCar.g.position.set(-23, 0.1, 19.5);
-playerCar.angle = Math.PI / 2;
+playerCar.g.position.set(14, 0.1, -26);
+playerCar.angle = 0; /* носом на юг, вдоль площади */
 playerCar.g.rotation.y = playerCar.angle;
 
 /* ================= люди ================= */
@@ -1040,7 +1212,7 @@ const walkers = [];
 /* по площади и ярмарке */
 for (let i = 0; i < 16; i++) {
   const p = makePerson();
-  walkers.push({ ...p, cx: rr(-24, 8), cz: rr(-11, 11), r: rr(3, 9),
+  walkers.push({ ...p, cx: rr(-9, 3), cz: rr(-30, 22), r: rr(3, 8),
     a: rnd() * 6.28, sp: rr(0.05, 0.11) * (rnd() > 0.5 ? 1 : -1), mode: 'circle' });
 }
 /* по тротуарам вдоль улиц */
@@ -1057,13 +1229,13 @@ for (let i = 0; i < 14; i++) {
 /* стоящие у ларьков */
 for (let i = 0; i < 8; i++) {
   const p = makePerson();
-  p.g.position.set(rr(-28, 8), 0.15, pick([-13.4, 13.4]) + rr(-0.5, 0.5));
-  p.g.rotation.y = p.g.position.z < 0 ? Math.PI : 0;
+  p.g.position.set(pick([-13.6, 14.2]) + rr(-0.5, 0.5), 0.15, rr(-18, 20));
+  p.g.rotation.y = p.g.position.x < 0 ? -Math.PI / 2 : Math.PI / 2;
   walkers.push({ ...p, mode: 'stand' });
 }
 
 /* ================= управление ================= */
-const player = { pos: new THREE.Vector3(-29.5, 1.68, 10), yaw: -Math.PI / 2 + 0.18, pitch: 0.02, vel: new THREE.Vector3() };
+const player = { pos: new THREE.Vector3(6, 1.68, -33), yaw: Math.PI - 0.16, pitch: 0.03, vel: new THREE.Vector3() }; /* северный конец, взгляд на юг как на фото: костёл справа, ёлка, башня с часами вдали */
 let mode = 'walk';           /* walk | car */
 let started = false;
 const keys = {};
@@ -1140,10 +1312,10 @@ function toggleCar() {
 }
 function nearestPlace(p) {
   const places = [
-    ['Mierové námestie', -8, 0, 34], ['Trenčiansky hrad', 58, -34, 46],
+    ['Mierové námestie', 0, -4, 42], ['Trenčiansky hrad', 58, -34, 46],
     ['Nábrežie Váhu', -54, 0, 26], ['Most cez Váh', -82, 0, 30],
-    ['Brezina', 130, -80, 60], ['Sídlisko Juh', 0, 128, 55],
-    ['Sídlisko Sever', 0, -128, 55], ['Staré mesto', 0, -52, 40]
+    ['Brezina', 105, 95, 75], ['Štúrovo námestie', -6, 76, 32], ['Sídlisko Juh', 0, 128, 55],
+    ['Sídlisko Sever', 0, -128, 55], ['Staré mesto', 0, 20, 48]
   ];
   let best = 'Trenčín', bd = 1e9;
   for (const [name, x, z, r] of places) {
@@ -1163,14 +1335,21 @@ function drawMinimap() {
   mm.fillStyle = '#8a9299';                                                /* мост */
   mm.fillRect(X(-112), Z(-5.5), 62 * k, 11 * k);
   mm.fillStyle = '#4a7a38';                                                /* Брезина */
-  mm.beginPath(); mm.ellipse(X(150), Z(-95), 92 * k, 82 * k, 0, 0, 7); mm.fill();
+  mm.beginPath(); mm.ellipse(X(105), Z(95), 78 * k, 68 * k, 0, 0, 7); mm.fill(); /* лес Брезины на юго-востоке */
   mm.strokeStyle = '#565e66'; mm.lineWidth = 5;                            /* дороги */
   for (const x of [-48, 38, -140]) { mm.beginPath(); mm.moveTo(X(x), 0); mm.lineTo(X(x), S); mm.stroke(); }
   for (const z of [0, 62, -62, 128, -128]) { mm.beginPath(); mm.moveTo(X(-150), Z(z)); mm.lineTo(X(80), Z(z)); mm.stroke(); }
-  mm.fillStyle = '#c9b98e'; mm.fillRect(X(-40), Z(-23), 64 * k, 46 * k);   /* площадь */
-  mm.fillStyle = '#5d9a3e'; mm.fillRect(X(-15.5), Z(-5.5), 17 * k, 11 * k); /* газон */
-  mm.fillStyle = '#3d7ea6'; mm.beginPath(); mm.arc(X(-25), Z(0), 5.4 * k, 0, 7); mm.fill(); /* фонтан */
-  mm.fillStyle = '#f0dfae'; mm.fillRect(X(12), Z(-21.5), 30 * k, 13 * k);  /* фарский костёл */
+  mm.fillStyle = '#c9b98e';                                                /* площадь север-юг, юг шире */
+  mm.beginPath(); mm.moveTo(X(-15), Z(-42)); mm.lineTo(X(15), Z(-42));
+  mm.lineTo(X(21), Z(34)); mm.lineTo(X(-21), Z(34)); mm.closePath(); mm.fill();
+  mm.fillStyle = '#5d9a3e'; mm.fillRect(X(7), Z(-36), 7 * k, 44 * k);      /* газон-аллея восток */
+  mm.fillStyle = '#3d7ea6'; mm.beginPath(); mm.arc(X(-4), Z(-27), 5.4 * k, 0, 7); mm.fill(); /* фонтан */
+  mm.fillStyle = '#e9c65e'; mm.fillRect(X(-32.5), Z(-21), 11 * k, 26 * k); /* Mestský úrad */
+  mm.fillStyle = '#f6f1e2'; mm.fillRect(X(-37), Z(10), 19 * k, 12 * k);    /* костёл св. Франциска */
+  mm.fillStyle = '#f0dfae'; mm.fillRect(X(19.5), Z(33), 21 * k, 10 * k);   /* фарский костёл */
+  mm.fillStyle = '#ffffff'; mm.fillRect(X(-5.2), Z(44.8), 6.4 * k, 6.4 * k); /* башня с аркой */
+  mm.fillStyle = '#c9b98e'; mm.fillRect(X(-25), Z(62), 38 * k, 28 * k);    /* Štúrovo námestie */
+  mm.fillStyle = '#7fae8e'; mm.beginPath(); mm.arc(X(-36), Z(56), 6 * k, 0, 7); mm.fill(); /* синагога */
   mm.fillStyle = '#e8dcc0';                                                /* замок */
   mm.beginPath(); mm.arc(X(58), Z(-34), 15 * k, 0, 7); mm.fill();
   mm.fillStyle = '#aab4ba';                                                /* панельки */
@@ -1355,7 +1534,7 @@ function animate() {
       p.g.position.x += Math.sin(p.a) * dt * 7;
       p.g.position.z += Math.cos(p.a) * dt * 7;
       p.g.position.y = Math.min(6, p.g.position.y + dt * 3.5);
-      if (p.g.position.y >= 5.9) { p.fly = 0; p.g.position.set(rr(-31, 12), 0.15, rr(-13, 13)); }
+      if (p.g.position.y >= 5.9) { p.fly = 0; p.g.position.set(rr(-14, 12), 0.15, rr(-34, 27)); }
     } else {
       p.g.position.x += Math.sin(p.a) * dt * 0.55;
       p.g.position.z += Math.cos(p.a) * dt * 0.55;
@@ -1363,8 +1542,8 @@ function animate() {
       p.head.position.z = 0.2 + Math.max(0, Math.sin(t * 7 + p.a * 9)) * 0.07;  /* клюёт */
     }
     p.g.rotation.y = p.a;
-    p.g.position.x = Math.max(-35, Math.min(17, p.g.position.x));
-    p.g.position.z = Math.max(-19, Math.min(19, p.g.position.z));
+    p.g.position.x = Math.max(-17, Math.min(15, p.g.position.x));
+    p.g.position.z = Math.max(-38, Math.min(31, p.g.position.z));
   }
   /* светофоры: 9 с зелёный, 1.5 жёлтый, 9 красный */
   const phase = t % 19.5;
