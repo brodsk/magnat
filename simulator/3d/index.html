@@ -1307,154 +1307,327 @@ const fanBlades = [];
      Лицо смотрит в -Z, надпись MAGNA только на спине (+Z), спереди логотипа нет. */
   const shirtTex = labelTexture('MAGNA', { w: 512, h: 256, bg: '#26292e', fg: '#ffffff',
     font: 'bold 92px Arial' });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: .88 });
   const logoMat = new THREE.MeshBasicMaterial({ map: shirtTex });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: .35 });
-  const soleMat = new THREE.MeshStandardMaterial({ color: 0xe8e6e0, roughness: .8 });
+  const peopleGeoCache = new Map(), peopleMatCache = new Map();
+  const pGeo = (key, make) => {
+    if (!peopleGeoCache.has(key)) peopleGeoCache.set(key, make());
+    return peopleGeoCache.get(key);
+  };
+  const pMat = (color, rough = .78) => {
+    const key = color + '/' + rough;
+    if (!peopleMatCache.has(key)) peopleMatCache.set(key,
+      new THREE.MeshStandardMaterial({ color, roughness: rough }));
+    return peopleMatCache.get(key);
+  };
+  const eyeWhiteMat = pMat(0xf7f3ea, .28), irisMat = pMat(0x2a1a10, .22);
+  const soleMat = pMat(0xe8e6e0, .82);
 
-  // сегмент конечности между двумя точками (капсула вдоль вектора)
-  function limb(parent, a, b, r, mat) {
+  // Сегмент конечности между точками; геометрии кэшируются по размерам.
+  function limb(parent, a, b, r, mat, shadow = true) {
     const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
     const dir = vb.clone().sub(va), len = dir.length();
-    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(.01, len - r * .6), 4, 10), mat);
+    const rr = Math.round(r * 500) / 500, ll = Math.round(len * 200) / 200;
+    const geo = pGeo(`cap${rr}/${ll}`, () =>
+      new THREE.CapsuleGeometry(rr, Math.max(.01, ll - rr * .55), 3, 9));
+    const m = new THREE.Mesh(geo, mat);
     m.position.copy(va).add(vb).multiplyScalar(.5);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    m.castShadow = true; parent.add(m); return m;
+    m.castShadow = shadow; parent.add(m); return m;
   }
-  function ball(parent, r, mat, x, y, z, sx = 1, sy = 1, sz = 1) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), mat);
+  function ball(parent, r, mat, x, y, z, sx = 1, sy = 1, sz = 1, shadow = true) {
+    const rr = Math.round(r * 500) / 500;
+    const m = new THREE.Mesh(pGeo('sph' + rr,
+      () => new THREE.SphereGeometry(rr, 16, 12)), mat);
     m.position.set(x, y, z); m.scale.set(sx, sy, sz);
-    m.castShadow = true; parent.add(m); return m;
+    m.castShadow = shadow; parent.add(m); return m;
+  }
+  function pBox(parent, w, h, d, mat, x, y, z, shadow = false) {
+    const key = `box${w}/${h}/${d}`;
+    const m = new THREE.Mesh(pGeo(key, () => new THREE.BoxGeometry(w, h, d)), mat);
+    m.position.set(x, y, z); m.castShadow = shadow; parent.add(m); return m;
+  }
+  function pCyl(parent, r1, r2, h, mat, x, y, z, shadow = false) {
+    const key = `cyl${r1}/${r2}/${h}`;
+    const m = new THREE.Mesh(pGeo(key,
+      () => new THREE.CylinderGeometry(r1, r2, h, 14)), mat);
+    m.position.set(x, y, z); m.castShadow = shadow; parent.add(m); return m;
+  }
+  function pTorus(parent, r, tube, mat, x, y, z) {
+    const key = `tor${r}/${tube}`;
+    const m = new THREE.Mesh(pGeo(key,
+      () => new THREE.TorusGeometry(r, tube, 7, 22)), mat);
+    m.position.set(x, y, z); parent.add(m); return m;
   }
 
   function colleague(x, z, ry, hgt, skin, hair, opts = {}) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
     g.scale.setScalar(hgt / 1.78); scene.add(g);
-    const skinMat = new THREE.MeshStandardMaterial({ color: skin, roughness: .62 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: hair, roughness: .92 });
-    const pantsMat = new THREE.MeshStandardMaterial({
-      color: opts.shorts ? 0x3a3f45 : 0x20242a, roughness: .88 });
-    const shoeMat = new THREE.MeshStandardMaterial({ color: opts.shoe ?? 0x22262b, roughness: .7 });
+
+    /* Детерминированная индивидуальность по позиции: комплекция, рост внутри
+       заданного, причёска и аксессуары не «прыгают» между перезагрузками. */
+    let seed = Math.floor((Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) * 233280);
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
     const female = !!opts.ponytail;
-    const myShirt = opts.shirt ? new THREE.MeshStandardMaterial({
-      color: opts.shirt, roughness: .88 }) : shirtMat;
-    const handMat = opts.gloves ? new THREE.MeshStandardMaterial({
-      color: 0xf2f0ea, roughness: .85 }) : skinMat;
-    const hipW = female ? .105 : .115, shW = female ? .185 : .215;   // полуширина таза/плеч
+    const build = opts.build ?? (female ? .86 + rnd() * .18 : .88 + rnd() * .34);
+    const belly = opts.belly ?? Math.max(0, build - 1.02) * .75 + rnd() * .025;
+    const muscular = !female && build > 1.08 && rnd() > .42;
+    const skinMat = pMat(skin, .58), hairMat = pMat(hair, .94);
+    const pantsColor = opts.pants ?? [0x20242a, 0x27313d, 0x34383d, 0x2b2f36][Math.floor(rnd() * 4)];
+    const pantsMat = pMat(opts.shorts ? 0x363d45 : pantsColor, .9);
+    const pantsDark = pMat(new THREE.Color(pantsColor).multiplyScalar(.72).getHex(), .92);
+    const shoeMat = pMat(opts.shoe ?? [0x22262b, 0x30343a, 0x49352c, 0x27354d][Math.floor(rnd() * 4)], .68);
+    const shirtColor = opts.shirt ?? 0x26292e;
+    const myShirt = pMat(shirtColor, .9);
+    const shirtShade = pMat(new THREE.Color(shirtColor).multiplyScalar(.7).getHex(), .94);
+    const gloveMat = pMat(opts.gloveColor ?? 0xf2f0ea, .86);
+    const hasGloves = opts.gloves ?? (rnd() < .12);
+    const handMat = hasGloves ? gloveMat : skinMat;
+    const hipW = (female ? .102 : .112) * Math.min(1.12, build);
+    const shW = (female ? .178 : .205) * (muscular ? 1.1 : Math.min(1.08, build));
+    const thighR = .078 * build, calfR = .052 * Math.min(1.14, build);
+    const upperR = .055 * (muscular ? 1.22 : Math.min(1.12, build));
+    const foreR = .043 * (muscular ? 1.16 : Math.min(1.08, build));
 
-    /* ноги: бедро -> колено -> голень -> кроссовок */
-    for (const side of [-1, 1]) {
-      const hip = [side * hipW, .96, 0];
-      const knee = [side * (hipW + .015), .53, -.015];
-      const ankle = [side * (hipW + .02), .13, .005];
-      limb(g, hip, knee, .082, pantsMat);                       // бедро в штанах/шортах
-      ball(g, .068, opts.shorts ? skinMat : pantsMat, ...knee); // колено
-      if (opts.shorts) {                                        // край шорт + голая голень
-        limb(g, [side * hipW, .78, -.008], [side * (hipW + .01), .66, -.012], .088, pantsMat);
-        limb(g, knee, ankle, .055, skinMat);
-        ball(g, .062, skinMat, side * (hipW + .018), .38, .025, .9, 1.25, .9); // икра
+    /* --- ноги с настоящими пивотами бедра/колена/щиколотки --- */
+    function leg(side) {
+      const hip = new THREE.Group(); hip.position.set(side * hipW, .965, 0); g.add(hip);
+      ball(hip, thighR * 1.03, pantsMat, 0, -.035, 0, .95, 1.15, .92);
+      limb(hip, [0, -.02, 0], [side * .008, -.43, -.008], thighR, pantsMat);
+      if (opts.shorts) {
+        limb(hip, [0, -.3, -.004], [side * .006, -.405, -.007], thighR * 1.1, pantsMat);
+        pTorus(hip, thighR * 1.02, .012, pantsDark, side * .006, -.405, -.007)
+          .rotation.x = Math.PI / 2;                                   // край шорт
+        pBox(hip, .07, .09, .012, pantsDark, side * .055, -.17, -.073); // карман
       } else {
-        limb(g, knee, ankle, .062, pantsMat);                   // штанина
-        cyl(.058, .052, .07, pantsMat, ankle[0], .16, ankle[2], g, 12); // манжета
+        pBox(hip, .075, .1, .012, pantsDark, side * .052, -.15, -.07);  // карман
+        limb(hip, [side * .035, -.08, -.066], [side * .04, -.4, -.06], .006, pantsDark, false); // шов
       }
-      cyl(.038, .034, .09, skinMat, ankle[0], .1, ankle[2], g, 10);     // щиколотка/носок
-      const shoe = new THREE.Group(); shoe.position.set(ankle[0], 0, -.015); g.add(shoe);
-      box(.105, .032, .29, soleMat, 0, .016, -.035, shoe);              // подошва
-      ball(shoe, .075, shoeMat, 0, .055, -.045, .72, .62, 1.85);        // верх кроссовка
-      ball(shoe, .05, shoeMat, 0, .045, -.155, .95, .7, 1);             // носок
-      box(.09, .02, .1, shoeMat, 0, .095, .015, shoe);                  // язычок/шнуровка
+      const knee = new THREE.Group(); knee.position.set(side * .008, -.445, -.008); hip.add(knee);
+      ball(knee, .058 * build, opts.shorts ? skinMat : pantsMat, 0, 0, -.012, .92, .9, .88);
+      if (opts.shorts) {
+        limb(knee, [0, -.015, 0], [side * .004, -.39, .008], calfR, skinMat);
+        ball(knee, calfR * 1.12, skinMat, 0, -.15, .032, .88, 1.45, .82); // икра
+      } else {
+        limb(knee, [0, -.01, 0], [side * .004, -.4, .006], calfR * 1.18, pantsMat);
+        pCyl(knee, calfR * 1.2, calfR * 1.12, .075, pantsDark, side * .004, -.385, .006); // манжета
+      }
+      const ankle = new THREE.Group(); ankle.position.set(side * .012, -.445, .008); knee.add(ankle);
+      pCyl(ankle, .034, .03, .085, opts.shorts ? skinMat : pMat(0xd8d5cc, .9), 0, .025, 0);
+      const shoe = new THREE.Group(); shoe.position.set(0, -.075, -.012); ankle.add(shoe);
+      pBox(shoe, .108, .03, .295, soleMat, 0, .015, -.04, true);        // подошва
+      pBox(shoe, .112, .018, .09, shoeMat, 0, .026, .065);              // пятка
+      ball(shoe, .076, shoeMat, 0, .052, -.04, .72, .6, 1.82);          // верх
+      ball(shoe, .052, shoeMat, 0, .043, -.158, .96, .68, 1);           // носок
+      const tongue = pBox(shoe, .072, .018, .105, shoeMat, 0, .09, .012);
+      tongue.rotation.x = -.18;
+      for (let i = 0; i < 3; i++) {                                     // шнурки
+        const lace = pBox(shoe, .066, .008, .012, soleMat, 0, .096 - i * .012, -.018 - i * .032);
+        lace.rotation.x = -.18;
+      }
+      return { hip, knee, ankle };
+    }
+    const legL = leg(-1), legR = leg(1);
+    // лёгкая естественная стойка: одна нога чуть впереди/развёрнута
+    if (opts.pose !== 'walk') {
+      const fwd = rnd() > .5 ? legL : legR, back = fwd === legL ? legR : legL;
+      fwd.hip.rotation.x = .055 + rnd() * .05; fwd.knee.rotation.x = -.07;
+      fwd.ankle.rotation.x = .025; fwd.hip.rotation.y = (fwd === legL ? -1 : 1) * .07;
+      back.hip.rotation.x = -.035; back.knee.rotation.x = -.025; back.ankle.rotation.x = .045;
     }
 
-    /* таз и торс (группа торса дышит в idle) */
-    const torso = new THREE.Group(); torso.position.y = .96; g.add(torso);
-    ball(torso, .16, pantsMat, 0, .02, 0, 1.12, .72, .82);              // таз
-    ball(torso, .185, myShirt, 0, .24, .005, 1.08, 1.18, .74);         // живот/поясница
-    ball(torso, .19, myShirt, 0, .42, 0, female ? 1.02 : 1.16, .92, .72); // грудь
-    limb(torso, [-shW, .52, 0], [shW, .52, 0], .085, myShirt);         // плечевой пояс
-    cyl(.075, .085, .07, myShirt, 0, .565, 0, torso, 14);              // воротник
+    /* --- таз, живот, грудь, плечи: силуэт одеждой, а не цилиндром --- */
+    const torso = new THREE.Group(); torso.position.y = .965; g.add(torso);
+    ball(torso, .158, pantsMat, 0, .015, .004, 1.1 * build, .74, .84);  // таз/штаны
+    pCyl(torso, .158 * build, .166 * build, .055, pantsDark, 0, .105, 0, true)
+      .scale.z = .76;                                                   // пояс/ремень
+    pBox(torso, .055, .032, .012, pMat(0x9aa1a8, .35), 0, .105, -.128); // пряжка
+    ball(torso, .178, myShirt, 0, .205, .008, 1.08 * build, 1.08, .74 + belly); // низ футболки/живот
+    ball(torso, .184, myShirt, 0, .39, 0, (female ? 1.0 : 1.13) * build,
+      .94, .7 + belly * .45);                                           // грудь
+    if (female) for (const side of [-1, 1])
+      ball(torso, .072, myShirt, side * .078, .405, -.105, .9, .82, .62);
+    if (muscular) for (const side of [-1, 1])
+      ball(torso, .082, myShirt, side * .105, .43, -.095, 1.05, .78, .58); // грудные
+    limb(torso, [-shW, .505, .005], [shW, .505, .005], .078 * build, myShirt); // плечевой пояс
+    for (const side of [-1, 1])
+      ball(torso, .082 * build, myShirt, side * shW, .5, 0, 1, .92, .92); // дельты/рукава
+    const hem = pTorus(torso, .166 * build, .014, shirtShade, 0, .125, .004);
+    hem.rotation.x = Math.PI / 2; hem.scale.set(1, .76, 1);             // подол
+    for (let i = 0; i < 4; i++) {                                       // намёки складок
+      const fold = limb(torso, [-.11 + i * .07, .16 + (i % 2) * .035, -.128 - belly * .05],
+        [-.09 + i * .065, .31 + (i % 2) * .025, -.132 - belly * .04], .005, shirtShade, false);
+      fold.castShadow = false;
+    }
+    pCyl(torso, .072, .082, .065, shirtShade, 0, .555, 0).scale.z = .82; // воротник
     if (!opts.noLogo) {
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(.33, .165), logoMat);
-      back.position.set(0, .44, .148); back.rotation.x = -.06; torso.add(back);
+      const back = new THREE.Mesh(pGeo('logoPlane',
+        () => new THREE.PlaneGeometry(.33, .165)), logoMat);
+      back.position.set(0, .425, .14 + belly * .035); back.rotation.x = -.05; torso.add(back);
     }
-    cyl(.048, .055, .13, skinMat, 0, .6, 0, torso, 12);                 // шея
-
-    /* голова: череп, челюсть, уши, нос, глаза, брови, рот */
-    const head = new THREE.Group(); head.position.set(0, .655, 0); torso.add(head);
-    ball(head, .112, skinMat, 0, .075, .008, .92, 1.1, .98);            // череп
-    ball(head, .082, skinMat, 0, -.015, -.028, .88, .82, .9);           // челюсть/подбородок
-    ball(head, .03, skinMat, 0, .035, -.108, .62, 1.05, .8);            // нос
-    for (const side of [-1, 1]) {
-      ball(head, .032, skinMat, side * .102, .055, .005, .45, .85, .65); // уши
-      ball(head, .0135, eyeMat, side * .04, .085, -.1, 1, 1.15, .55);    // глаза
-      const brow = box(.042, .009, .012,
-        opts.grey ? hairMat : new THREE.MeshStandardMaterial({ color: 0x2c2018, roughness: .9 }),
-        side * .041, .118, -.1, head);
-      brow.rotation.z = side * -.12;
-    }
-    box(.045, .008, .01, new THREE.MeshStandardMaterial({ color: 0x8a5a4a, roughness: .7 }),
-      0, -.028, -.098, head);                                           // рот
-    if (opts.beard) ball(head, .078, hairMat, 0, -.035, -.04, .92, .78, .88); // борода
-
-    /* волосы: короткая / хвост / седина с залысинами / лысина с боковыми прядями */
-    let ponytail = null;
-    if (opts.bald) {
+    const hasVest = opts.vest ?? (!female && !opts.noLogo && rnd() < .16);
+    if (hasVest) {
+      const vestMat = pMat(0xd8e021, .72), stripeMat = pMat(0xb9c2c9, .35);
+      for (const dz of [-1, 1]) {
+        pBox(torso, .31 * build, .39, .016, vestMat, 0, .34, dz * (.137 + belly * .04), true);
+        pBox(torso, .32 * build, .045, .018, stripeMat, 0, .27, dz * (.143 + belly * .04));
+        pBox(torso, .32 * build, .045, .018, stripeMat, 0, .45, dz * (.143 + belly * .04));
+      }
       for (const side of [-1, 1])
-        ball(head, .085, hairMat, side * .082, .045, .045, .5, .95, .95);
-      ball(head, .1, hairMat, 0, .03, .075, .95, .9, .55);
+        pBox(torso, .07, .39, .018, vestMat, side * .105 * build, .34, -.145 - belly * .04);
+    }
+    limb(torso, [0, .53, .01], [0, .625, -.002], .047, skinMat);        // шея с наклоном
+    ball(torso, .055, skinMat, 0, .545, .018, 1.25, .62, .8);           // трапеции
+
+    /* --- голова и лицо --- */
+    const head = new THREE.Group(); head.position.set(0, .655, -.004); torso.add(head);
+    const faceW = .9 + rnd() * .1;
+    ball(head, .112, skinMat, 0, .078, .012, faceW, 1.1, .98);          // череп
+    ball(head, .088, skinMat, 0, .018, -.035, faceW * .94, .9, .9);     // щёки/скулы
+    ball(head, .074, skinMat, 0, -.038, -.035, faceW * .88, .78, .86);  // челюсть
+    ball(head, .032, skinMat, 0, -.072, -.062, 1.05, .62, .72);         // подбородок
+    limb(head, [0, .075, -.104], [0, .028, -.122], .016, skinMat, false); // переносица
+    ball(head, .026, skinMat, 0, .018, -.122, .78, .72, .72, false);    // кончик носа
+    for (const side of [-1, 1]) {
+      ball(head, .013, skinMat, side * .018, .002, -.112, 1, .65, .7, false); // крылья носа
+      ball(head, .034, skinMat, side * .103 * faceW, .052, .004, .42, .88, .64, false); // ухо
+      ball(head, .018, pMat(new THREE.Color(skin).multiplyScalar(.82).getHex(), .65),
+        side * .112 * faceW, .052, -.002, .3, .62, .42, false);         // внутреннее ухо
+      ball(head, .0165, eyeWhiteMat, side * .04, .082, -.101, 1.05, .82, .48, false); // белок
+      ball(head, .0085, irisMat, side * .04, .082, -.114, 1, 1, .45, false); // радужка/зрачок
+    }
+    const eyelids = [];
+    for (const side of [-1, 1]) {
+      const lid = ball(head, .0175, skinMat, side * .04, .09, -.104, 1.08, .28, .5, false);
+      eyelids.push(lid);
+      const brow = limb(head, [side * .018, .112, -.105], [side * .062, .118, -.1],
+        .0065, opts.grey ? hairMat : pMat(0x2c2018, .92), false);
+      brow.castShadow = false;
+    }
+    const mouth = pTorus(head, .021, .0045, pMat(female ? 0x9a5a58 : 0x8a5a4a, .68),
+      0, -.04, -.1);
+    mouth.scale.set(1.25, .42, .5);                                     // губы
+    if (opts.beard || (!female && !opts.bald && rnd() < .28)) {
+      ball(head, .082, hairMat, 0, -.045, -.045, faceW * .96, .82, .9); // борода
+      ball(head, .045, hairMat, 0, -.018, -.092, 1.25, .42, .55, false); // усы
+      ball(head, .03, skinMat, 0, -.04, -.101, 1.15, .45, .45, false);  // рот поверх бороды
+    }
+
+    /* --- волосы и головные уборы --- */
+    let ponytail = null;
+    const hairStyle = opts.bald ? 'bald' : opts.ponytail ? 'ponytail'
+      : ['short', 'buzz', 'curly', 'side', 'messy'][Math.floor(rnd() * 5)];
+    if (hairStyle === 'bald') {
+      for (const side of [-1, 1])
+        ball(head, .086, hairMat, side * .08, .04, .045, .48, .95, .95);
+      ball(head, .1, hairMat, 0, .025, .078, .95, .9, .52);
     } else {
-      const cap = ball(head, .117, hairMat, 0, .105, .028, .95, 1.02, 1.0);
-      cap.scale.y = opts.grey ? .88 : 1.02;
-      if (opts.grey) cap.position.z = .045;                             // залысины
-      ball(head, .105, hairMat, 0, .045, .055, .96, .95, .8);           // затылок
+      const capY = hairStyle === 'buzz' ? .098 : .108;
+      const cap = ball(head, .117, hairMat, 0, capY, .03, faceW * 1.02,
+        hairStyle === 'buzz' ? .82 : 1.0, 1.0);
+      if (opts.grey) cap.position.z = .048;                             // залысины
+      ball(head, .104, hairMat, 0, .04, .058, faceW, .95, .78);         // затылок
+      for (const side of [-1, 1])
+        ball(head, .07, hairMat, side * .088, .075, .025, .48, .9, .9); // виски/бока
+      if (hairStyle === 'curly' || hairStyle === 'messy') {
+        for (let i = 0; i < 9; i++) {
+          const a = -1.05 + i * .26;
+          ball(head, .032 + (i % 3) * .006, hairMat, Math.sin(a) * .085,
+            .168 + Math.cos(a * 1.7) * .018, .018 + Math.cos(a) * .045, 1, .82, 1, false);
+        }
+      } else if (hairStyle === 'side') {
+        const fringe = ball(head, .09, hairMat, -.018, .145, -.055, 1.08, .48, .72);
+        fringe.rotation.z = .1;
+      } else if (hairStyle !== 'buzz') {
+        ball(head, .092, hairMat, 0, .142, -.052, 1.02, .5, .68);       // чёлка
+      }
       if (female) {
-        ponytail = new THREE.Group(); ponytail.position.set(0, .16, .1); head.add(ponytail);
-        const tie = new THREE.Mesh(new THREE.TorusGeometry(.032, .013, 8, 16),
-          new THREE.MeshStandardMaterial({ color: 0xc23b4e, roughness: .6 }));
-        tie.rotation.x = .7; ponytail.add(tie);
-        limb(ponytail, [0, 0, .01], [0, -.2, .075], .042, hairMat);
-        limb(ponytail, [0, -.2, .075], [.01, -.4, .06], .03, hairMat);
+        if (rnd() < .22) {                                              // пучок вместо хвоста у части
+          ball(head, .052, hairMat, 0, .19, .085, 1, .9, 1);
+        }
+        ponytail = new THREE.Group(); ponytail.position.set(0, .155, .1); head.add(ponytail);
+        const tie = pTorus(ponytail, .031, .012, pMat(0xc23b4e, .62), 0, 0, 0);
+        tie.rotation.x = .7;
+        limb(ponytail, [0, 0, .01], [.008, -.2, .078], .041, hairMat);
+        limb(ponytail, [.008, -.2, .078], [-.006, -.42, .058], .028, hairMat);
+        ball(ponytail, .03, hairMat, -.006, -.43, .055, .85, 1.25, .85);
       }
     }
-
-    /* руки: плечо (рукав футболки) -> локоть -> предплечье -> кисть с пальцами.
-       Группа руки с пивотом в плече — для жеста девушки к панели. */
-    function arm(side, elbow, wrist) {
-      const sh = [side * shW, .5, 0];
-      const grp = new THREE.Group(); grp.position.set(sh[0], sh[1] + .96, 0); g.add(grp);
-      const rel = p => [p[0] - sh[0], p[1] - .5, p[2]];
-      ball(grp, .082, myShirt, 0, 0, 0);                               // плечевой сустав
-      const midUpper = [sh[0] + (elbow[0] - sh[0]) * .45, .5 + (elbow[1] - .5) * .45,
-        elbow[2] * .45];
-      limb(grp, [0, 0, 0], rel(midUpper), .068, myShirt);              // рукав
-      limb(grp, rel(midUpper), rel(elbow), .052, skinMat);              // плечо ниже рукава
-      ball(grp, .047, skinMat, ...rel(elbow));                          // локоть
-      limb(grp, rel(elbow), rel(wrist), .044, skinMat);                 // предплечье
-      const hand = new THREE.Group(); hand.position.set(...rel(wrist)); grp.add(hand);
-      ball(hand, .045, handMat, 0, -.035, -.01, .82, 1.15, .5);         // ладонь
-      for (let f = -1; f <= 1; f++)                                     // пальцы
-        limb(hand, [f * .024, -.07, -.012], [f * .026, -.115, -.02], .011, handMat);
-      limb(hand, [side * -.04, -.03, -.02], [side * -.058, -.075, -.035], .012, handMat); // большой
-      return grp;
+    if (opts.cap ?? (!female && rnd() < .14)) {                         // кепка у некоторых
+      const capMat = pMat([0x27354d, 0x33383f, 0x6b2f35][Math.floor(rnd() * 3)], .86);
+      ball(head, .119, capMat, 0, .122, .018, faceW * 1.03, .78, 1.02);
+      const brim = pBox(head, .13, .014, .105, capMat, 0, .112, -.145);
+      brim.rotation.x = -.08;
+      pBox(head, .035, .012, .035, capMat, 0, .202, .018);
     }
-    // позы в координатах торса (y от таза .96): elbow/wrist
+
+    /* --- руки с пивотами плеча/локтя/запястья и пальцами --- */
+    function arm(side) {
+      const shoulder = new THREE.Group();
+      shoulder.position.set(side * shW, .5, 0); torso.add(shoulder);
+      ball(shoulder, .078 * build, myShirt, 0, 0, 0, 1, .95, .95);
+      limb(shoulder, [0, .01, 0], [side * .012, -.17, 0], upperR * 1.18, myShirt); // рукав
+      const sleeveHem = pTorus(shoulder, upperR * 1.12, .01, shirtShade, side * .012, -.17, 0);
+      sleeveHem.rotation.x = Math.PI / 2;
+      limb(shoulder, [side * .012, -.15, 0], [side * .018, -.305, 0], upperR, skinMat);
+      if (muscular) ball(shoulder, upperR * 1.12, skinMat, side * .014, -.2, -.018, .9, 1.35, .9);
+      const elbow = new THREE.Group(); elbow.position.set(side * .018, -.315, 0); shoulder.add(elbow);
+      ball(elbow, .044 * build, skinMat, 0, 0, 0, .92, .9, .92);
+      limb(elbow, [0, .01, 0], [side * .006, -.255, 0], foreR, skinMat);
+      ball(elbow, foreR * 1.08, skinMat, 0, -.075, .008, .92, 1.5, .9); // мышца предплечья
+      const wrist = new THREE.Group(); wrist.position.set(side * .006, -.27, 0); elbow.add(wrist);
+      if (hasGloves) {                                                  // перчатки у части коллег
+        pCyl(wrist, .047, .052, .075, gloveMat, 0, .018, 0);
+      }
+      if (side < 0 && rnd() < .38) {                                    // часы на левом запястье
+        const watch = pTorus(wrist, .047, .009, pMat(0x171a1e, .5), 0, .035, 0);
+        watch.rotation.x = Math.PI / 2;
+        pBox(wrist, .04, .012, .045, pMat(0x11161c, .28), 0, .035, -.047);
+      }
+      const hand = new THREE.Group(); hand.position.set(0, -.018, 0); wrist.add(hand);
+      const palmMat = handMat;
+      ball(hand, .046, palmMat, 0, -.038, -.004, .82, 1.12, .48);       // ладонь
+      for (let f = 0; f < 4; f++) {                                     // четыре пальца
+        const fx = -.027 + f * .018, fl = .052 + (f === 1 || f === 2 ? .014 : 0);
+        limb(hand, [fx, -.075, -.008], [fx * 1.08, -.075 - fl, -.016], .0095, palmMat, false);
+        ball(hand, .011, palmMat, fx, -.078, -.01, 1, .8, 1, false);    // костяшка
+      }
+      limb(hand, [side * -.038, -.035, -.014], [side * -.06, -.082, -.026],
+        .011, palmMat, false);                                          // большой палец
+      return { shoulder, elbow, wrist, hand };
+    }
+    const armL = arm(-1), armR = arm(1);
+    /* Позы углами суставов: rotation.x > 0 — конечность вперёд (лицо в -Z),
+       rotation.z наружу задаётся через side. */
     const poses = {
-      hips:    { L: [[-.37, .2, .04], [-.16, .05, -.03]], R: [[.37, .2, .04], [.16, .05, -.03]] },
-      reach:   { L: [[-.3, .18, .02], [-.2, .02, -.14]],  R: [[.3, .3, -.24], [.25, .36, -.52]] },
-      crossed: { L: [[-.34, .14, -.06], [.17, .34, -.16]], R: [[.34, .14, -.06], [-.17, .27, -.18]] },
-      crate:   { L: [[-.37, .2, .04], [-.16, .05, -.03]], R: [[.34, .16, -.12], [.36, -.02, -.2]] },
-      down:    { L: [[-.3, .2, .02], [-.27, -.02, -.05]], R: [[.3, .2, .02], [.27, -.02, -.05]] },
-      inspect: { L: [[-.34, .18, -.18], [-.14, .28, -.44]], R: [[.34, .18, -.18], [.14, .24, -.44]] },
-      walk:    { L: [[-.32, .16, .1], [-.28, -.04, -.16]],  R: [[.32, .16, -.14], [.28, -.04, .12]] },
-      push:    { L: [[-.3, .22, -.2], [-.18, .1, -.46]],   R: [[.3, .22, -.2], [.18, .1, -.46]] },
+      // [плечо вперёд, плечо наружу, локоть вперёд, запястье, локоть внутрь]
+      hips:    { L: [.05, -.58, .3, -.35, .8],   R: [.05, .58, .3, -.35, -.8] },
+      reach:   { L: [.18, -.24, .38, -.28, .14], R: [1.02, .18, .28, -.12, -.08] },
+      crossed: { L: [.52, -.36, .55, -.3, 1.28], R: [.62, .36, .5, -.3, -1.28] },
+      crate:   { L: [.05, -.58, .3, -.35, .8],   R: [.42, .34, .16, -.3, -.1] },
+      down:    { L: [.06, -.16, .14, -.2, .06],  R: [.1, .18, .18, -.24, -.06] },
+      inspect: { L: [.72, -.38, .72, -.5, .5],   R: [.78, .38, .66, -.46, -.5] },
+      walk:    { L: [.34, -.18, .3, -.25, .05],  R: [-.3, .18, .3, -.25, -.05] },
+      push:    { L: [.82, -.2, .14, -.18, .14],  R: [.82, .2, .14, -.18, -.14] },
     };
     const pose = poses[opts.pose ?? 'down'];
-    const armL = arm(-1, pose.L[0], pose.L[1]);
-    const armR = arm(1, pose.R[0], pose.R[1]);
+    for (const [a, p] of [[armL, pose.L], [armR, pose.R]]) {
+      a.shoulder.rotation.set(p[0], 0, p[1]);
+      a.elbow.rotation.set(p[2], 0, p[4]);
+      a.wrist.rotation.x = p[3];
+    }
+    // индивидуальность позы: плечи и голова не стоят по линейке
+    torso.rotation.z = (rnd() - .5) * .035;
+    torso.rotation.x = (rnd() - .5) * .025 + (opts.pose === 'inspect' ? .08 : 0);
+    head.rotation.y = (rnd() - .5) * .18;
 
     collide(x - .34, x + .34, z - .34, z + .34);
-    peopleIdle.push({ g, torso, head, ponytail, armR, armL, baseY: 0,
+    peopleIdle.push({ g, torso, head, ponytail, eyelids,
+      armR: armR.shoulder, armL: armL.shoulder,
+      elbowR: armR.elbow, elbowL: armL.elbow,
+      wristR: armR.wrist, wristL: armL.wrist,
+      legR, legL, baseY: 0, baseTorsoZ: torso.rotation.z,
       phase: Math.random() * Math.PI * 2, look: opts.look ?? 'scan',
-      reach: opts.pose === 'reach' });
+      reach: opts.pose === 'reach', walking: opts.pose === 'walk' });
     return g;
   }
   colleague(-1.6, -.68, .06, 1.82, 0xe8b48f, 0x4a3520, { shorts: true, pose: 'hips', look: 'scan' });
@@ -2977,7 +3150,13 @@ function animate() {
     const breath = Math.sin(t * 1.35);
     p.torso.scale.set(1 + breath * .012, 1 + breath * .008, 1 + breath * .02);
     p.g.rotation.z = Math.sin(t * .45) * .012;                  // перенос веса
+    p.torso.rotation.z = (p.baseTorsoZ ?? 0) + Math.sin(t * .45 + .7) * .014;
+    p.torso.position.x = Math.sin(t * .45) * .012;
     p.g.position.y = p.baseY + Math.abs(Math.sin(t * .45)) * .006;
+    if (p.eyelids) {                                            // моргание
+      const blink = Math.pow(Math.max(0, Math.sin(t * .83 + 1.7)), 42);
+      for (const lid of p.eyelids) lid.scale.y = .28 + blink * 2.4;
+    }
     if (p.look === 'inspect') {                                 // Вова осматривает деталь
       p.head.rotation.y = Math.sin(t * .55) * .13;
       p.head.rotation.x = .42 + Math.sin(t * .9) * .06;
@@ -2997,26 +3176,48 @@ function animate() {
     }
     if (p.reach) {                                              // рука работает с панелью
       p.armR.rotation.x = Math.sin(t * 1.7) * .07 - .03;
-      p.armR.rotation.z = Math.sin(t * 1.15) * .05;
+      p.armR.rotation.z = .18 + Math.sin(t * 1.15) * .05;
     }
     if (p.ponytail) p.ponytail.rotation.x = Math.sin(t * 1.35 + .6) * .07;
   }
 
-  // коллеги ходят по проходам туда-обратно, размахивая руками
+  // коллеги ходят по проходам: шаги с коленями, руки в противофазе ногам
   for (const w of walkers) {
     w.g.position.x += w.dir * w.speed * dt;
     if (w.g.position.x > 52) w.dir = -1;
     if (w.g.position.x < -52) w.dir = 1;
     w.g.rotation.y = w.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
-    const step = elapsed * 5.4 + w.phase;
-    w.g.position.y = Math.abs(Math.sin(step)) * .045;
-    w.g.rotation.z = Math.sin(step) * .035;
-    w.entry.armR.rotation.x = Math.sin(step) * .5;
-    w.entry.armL.rotation.x = -Math.sin(step) * .5;
-    if (w.jack) {                                                // рохля тянется следом
+    const step = elapsed * (4.6 + w.speed * .75) + w.phase;
+    const s1 = Math.sin(step), s2 = Math.sin(step + Math.PI);
+    const lift1 = Math.max(0, Math.sin(step + .55)), lift2 = Math.max(0, Math.sin(step + Math.PI + .55));
+    w.g.position.y = Math.abs(Math.cos(step)) * .032;             // подъём корпуса на шаге
+    w.g.rotation.z = Math.sin(step) * .028;                       // перенос веса
+    const e = w.entry;
+    e.torso.rotation.y = Math.sin(step) * .09;                    // скручивание плеч/таза
+    e.torso.rotation.x = .045 + Math.sin(step * 2) * .012;        // лёгкий наклон вперёд
+    e.head.rotation.y = Math.sin(step) * -.055;                   // голова стабилизируется
+    e.head.rotation.x = .03 + Math.sin(step * 2 + .4) * .018;
+    e.legL.hip.rotation.x = s1 * .58;
+    e.legR.hip.rotation.x = s2 * .58;
+    e.legL.knee.rotation.x = -.12 - lift1 * .88;                  // колено сгибается в переносе
+    e.legR.knee.rotation.x = -.12 - lift2 * .88;
+    e.legL.ankle.rotation.x = -s1 * .28 + lift1 * .18;
+    e.legR.ankle.rotation.x = -s2 * .28 + lift2 * .18;
+    if (w.jack) {                                                 // руки на ручке рохли
+      e.armL.rotation.x = .72 + Math.sin(step) * .035;
+      e.armR.rotation.x = .72 - Math.sin(step) * .035;
+      e.elbowL.rotation.x = .22; e.elbowR.rotation.x = .22;
       w.jack.position.set(w.g.position.x - w.dir * 1.75, 0, w.z);
       w.jack.rotation.y = w.dir > 0 ? Math.PI : 0;
+    } else {
+      e.armL.rotation.x = s2 * .52;                               // размах в противофазе
+      e.armR.rotation.x = s1 * .52;
+      e.elbowL.rotation.x = .34 + Math.max(0, s2) * .3;
+      e.elbowR.rotation.x = .34 + Math.max(0, s1) * .3;
+      e.wristL.rotation.x = -.18 + Math.sin(step + .5) * .08;
+      e.wristR.rotation.x = -.18 - Math.sin(step + .5) * .08;
     }
+    if (e.ponytail) e.ponytail.rotation.x = Math.sin(step * 2 + .6) * .12;
   }
 
   // маркер цели: пульс и вращение
