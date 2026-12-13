@@ -728,14 +728,14 @@ crateStack(-8.8, -6.9, [MAT.crateGrey, MAT.crateBlack, MAT.crateGrey], 0, false)
   }
   collide(-13.15, -12.05, -.95, 2.55);
   // рабочий стол с инструментом у машины
-  const table = new THREE.Group(); table.position.set(-.6, 0, .4); scene.add(table);
+  const table = new THREE.Group(); table.position.set(-6.1, 0, 2.5); table.rotation.y = .3; scene.add(table);
   box(1.9, .08, .85, MAT.lightGrey, 0, .92, 0, table);
   for (const dx of [-.85, .85]) for (const dz of [-.34, .34])
     box(.08, .92, .08, MAT.darkSteel, dx, .46, dz, table);
   box(.55, .24, .34, MAT.red, -.45, 1.08, 0, table);                   // ящик с инструментом
   cyl(.05, .05, .5, MAT.steel, .35, 1.0, .1, table).rotation.z = Math.PI / 2;
   box(.4, .06, .3, MAT.white, .62, .99, -.15, table);                  // технологическая карта
-  collide(-1.65, .45, -.1, .9);
+  collide(-7.15, -5.05, 1.95, 3.05);
   // бочка с гранулятом и октабин
   cyl(.42, .42, 1.05, MAT.blue, 7.6, .53, -6.6);
   cyl(.44, .44, .07, MAT.darkSteel, 7.6, 1.09, -6.6);
@@ -940,8 +940,9 @@ const fanBlades = [];
   };
   spot(3.25, 1.15); spot(2.95, 3.35); spot(-2.05, 1.55); spot(-6.3, .6);
 
-  /* --- монитор на стойке слева + принтер этикеток --- */
-  const mon = new THREE.Group(); mon.position.set(-4.7, 0, 2.9); mon.rotation.y = .55;
+  /* --- монитор оператора слева у ленты + принтер этикеток ---
+     Стойка у левого конца конвейера, экран повёрнут к оператору в проходе. */
+  const mon = new THREE.Group(); mon.position.set(-5.15, 0, .45); mon.rotation.y = .62;
   scene.add(mon);
   box(.14, 1.5, .14, MAT.darkSteel, 0, .75, 0, mon);
   box(.7, .08, .55, MAT.darkSteel, 0, .04, 0, mon);
@@ -966,10 +967,14 @@ const fanBlades = [];
   const monScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.14, .68),
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mc) }));
   monScreen.position.set(0, 1.72, .045); mon.add(monScreen);
-  box(.95, .05, .34, MAT.black, 0, 1.02, .22, mon);          // клавиатура
+  textPlane('OPERÁTOR', .92, .2,
+    { w: 460, h: 100, bg: '#f7c500', fg: '#20262d', font: 'bold 62px Arial' },
+    0, 2.28, .02, 0, mon);                                    // табличка оператора
+  box(1.3, .06, .62, MAT.lightGrey, 0, .98, .3, mon);         // столик оператора
+  box(.95, .05, .34, MAT.black, 0, 1.04, .3, mon);           // клавиатура
   box(.55, .42, .5, MAT.lightGrey, .95, .85, 0, mon);        // принтер этикеток
   box(.4, .03, .3, MAT.white, .95, 1.09, .1, mon);
-  collide(-5.45, -3.95, 2.3, 3.5);
+  collide(-5.95, -4.35, -.15, 1.05);
 
   /* --- стеллаж-ячейки на переднем плане слева (как на фото) --- */
   const cubby = new THREE.Group(); cubby.position.set(-3.7, 0, 7.7); cubby.rotation.y = .38;
@@ -1001,18 +1006,38 @@ const fanBlades = [];
     -1.0, 1.35, .2, 0, insp);
   collide(3.05, 6.35, 7.25, 8.75);
 
-  /* --- зелёный конвейер слева в глубине --- */
-  const greenConv = new THREE.Group(); greenConv.position.set(-8.3, 0, .9); scene.add(greenConv);
-  box(1.0, .12, 4.8, MAT.darkSteel, 0, .86, 0, greenConv);
-  box(.88, .04, 4.7, new THREE.MeshStandardMaterial({ color: 0x1e7a46, roughness: .8 }),
-    0, .94, 0, greenConv);
-  for (let z = -2.2; z <= 2.2; z += .55) {
-    const roller = cyl(.045, .045, .9, MAT.steel, 0, .9, z, greenConv);
-    roller.rotation.z = Math.PI / 2;
+  /* --- зелёная конвейерная лента прямо перед коллегами (как на фото) ---
+     Идёт слева направо перед людьми на рабочей высоте ~0.92 м:
+     коллеги стоят у ленты и смотрят на детали, за лентой ящики и машина.
+     Концы ленты свободны: слева проход к монитору оператора и пульту крана,
+     справа — к панели Zhafir, маркеры сценария остаются достижимыми. */
+  const beltLine = new THREE.Group(); beltLine.position.set(-.9, 0, -.22); scene.add(beltLine);
+  const BELT_LEN = 7.8;
+  box(BELT_LEN, .14, .86, MAT.darkSteel, 0, .82, 0, beltLine);          // рама
+  const beltMat = new THREE.MeshStandardMaterial({ color: 0x1e7a46, roughness: .85 });
+  box(BELT_LEN - .1, .045, .72, beltMat, 0, .915, 0, beltLine);         // зелёная лента
+  for (let x = -BELT_LEN / 2 + .35; x <= BELT_LEN / 2 - .3; x += .62) { // швы/ролики под лентой
+    const roller = cyl(.05, .05, .78, MAT.steel, x, .86, 0, beltLine);
+    roller.rotation.x = Math.PI / 2;
   }
-  for (const dz of [-2.2, 0, 2.2]) for (const dx of [-.42, .42])
-    box(.08, .86, .08, MAT.darkSteel, dx, .43, dz, greenConv);
-  collide(-8.95, -7.65, -1.65, 3.45);
+  for (const dz of [-.46, .46]) box(BELT_LEN, .16, .06, MAT.steel, 0, 1.0, dz, beltLine); // бортики
+  for (const dx of [-BELT_LEN / 2 + .25, -1.3, 1.3, BELT_LEN / 2 - .25])
+    for (const dz of [-.36, .36])
+      box(.09, .82, .09, MAT.darkSteel, dx, .41, dz, beltLine);         // ножки
+  for (const dx of [-BELT_LEN / 2 + .25, 1.3])                          // поперечины
+    box(.07, .07, .8, MAT.darkSteel, dx, .18, 0, beltLine);
+  box(.62, .5, .62, MAT.blue, BELT_LEN / 2 - .55, .42, 0, beltLine);    // привод справа
+  const estop = box(.2, .26, .14, MAT.yellow, -BELT_LEN / 2 + .45, 1.12, .5, beltLine);
+  cyl(.055, .055, .05, MAT.red, -BELT_LEN / 2 + .45, 1.17, .58, beltLine)
+    .rotation.x = Math.PI / 2;                                          // грибок E-Stop у оператора
+  // детали-планки на ленте перед коллегами
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xd8dde1, roughness: .3, metalness: .6 });
+  for (const dx of [-2.6, -.9, .7, 2.2]) {
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(.34, .024, 8, 30, Math.PI * .8), trimMat);
+    trim.rotation.x = -Math.PI / 2; trim.rotation.z = .4 + dx * .12;
+    trim.position.set(dx, .955, (dx % 1) * .12); trim.castShadow = true; beltLine.add(trim);
+  }
+  collide(-.9 - BELT_LEN / 2, -.9 + BELT_LEN / 2, -.72, .28);           // лента перед коллегами
 
   /* --- коллеги в тёмных футболках MAGNA у машины ---
      Пропорции взрослого человека (~7.5 голов), суставы, лица, причёски,
