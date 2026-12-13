@@ -125,6 +125,10 @@ box(.95,.62,.14,-5.5,2.39,-.5,wallM); // lintel over bedroom door
 // bathroom partitions (door gap z -3.95..-3.1 in west wall)
 wall(.14,.55,4.62,-4.22); wall(.14,1.45,4.62,-2.38); wall(1.95,.14,5.55,-1.7);
 box(.14,.62,.9,4.62,2.39,-3.52,wallM);
+// hall/living boundary: protruding wall segment (fridge+shoe against it), passage at its east end
+wall(1.7,.16,4.05,1.75);            // x 3.2..4.9, z=1.75 ; east of x=4.9 is the passage
+wall(1.05,.14,3.82,3.12);           // niche partition north of the wardrobe (empty space between)
+box(.16,2.7,.5,3.2,1.35,1.98,wallM,{collide:true}); // wall end pillar
 // ceiling + attic slope on the west + beams
 plane(13,9,0,2.72,0,ceilM,{rx:Math.PI/2});
 const slope=plane(3.1,9,-5.35,2.18,0,ceilM,{rx:Math.PI/2,rz:0}); slope.rotation.set(Math.PI/2,0,.62); slope.material=ceilM;
@@ -170,52 +174,63 @@ function flowers(x,y,z){cyl(.055,.04,.24,x,y+.12,z,glassM,{shadow:false});
  for(let i=0;i<7;i++){const a=i*2.4;cyl(.008,.008,.34,x+Math.cos(a)*.03,y+.38,z+Math.sin(a)*.03,M(0x2e6b34,.9),{rz:Math.cos(a)*.25,rx:Math.sin(a)*.25,shadow:false});
   sph(.045,x+Math.cos(a)*.09,y+.56,z+Math.sin(a)*.09,M(cols[i%4],.8))}}
 
-// ---------- hallway (SE) ----------
+// ---------- hallway (SE niche) ----------
+// Enter from east door heading west: coats+bags on the left (south wall),
+// wardrobe straight ahead at the west end of the niche, then a small empty
+// space, then the protruding wall with shoe cabinet (hall side) and fridge
+// (living side) against it. Passage to kitchen/living at the wall's east end.
 (function hall(){
  // entrance door on east wall
- box(.08,2.1,1.0,6.46,1.05,3.45,TM(woodTex,.7),{collide:true});
- sph(.035,6.4,1.05,3.05,chrome); box(.03,.16,.03,6.4,1.0,3.05,chrome);
- plane(.75,1.15,5.9,.015,3.45,M(0x2a2a2e,.98),{rx:-Math.PI/2}); // doormat
- // coat hooks + black jackets on south wall
- box(1.1,.22,.05,5.5,1.95,4.44,darkWood);
- for(let i=0;i<3;i++){const cx=5.18+i*.34;
+ box(.08,2.1,1.0,6.46,1.05,3.9,TM(woodTex,.7),{collide:true});
+ sph(.035,6.4,1.05,3.5,chrome); box(.03,.16,.03,6.4,1.0,3.5,chrome);
+ plane(1.15,.75,5.85,.015,3.9,M(0x2a2a2e,.98),{rx:-Math.PI/2}); // doormat
+ // coat hooks + black jackets on south wall (left as you enter), bags underneath
+ box(1.1,.22,.05,5.55,1.95,4.44,darkWood);
+ for(let i=0;i<3;i++){const cx=5.23+i*.34;
   const coat=cyl(.13,.2,.95,cx,1.32,4.32,M(i?0x17171a:0x23252b,.98),{seg:12});coat.scale.z=.55;
   box(.3,.5,.1,cx,1.62,4.34,M(0x1b1b1f,.98))}
- // tall wardrobe with black stripe (east wall, north of door)
- box(.62,2.15,1.15,6.12,1.08,1.65,TM(woodTex,.65),{collide:true});
- box(.64,.3,1.0,6.12,1.12,1.65,black);
- box(.7,.28,.9,6.1,2.3,1.65,M(0x8a6a4a,.9));box(.55,.22,.7,6.12,2.55,1.6,M(0xd8a8b8,.9));
- // shoe cabinet + mirror with garland (boundary to living)
- box(.85,1.02,.34,3.95,.51,2.5,white,{collide:true});
- box(.8,.03,.02,3.95,.72,2.32,M(0xcccccc,.6),{shadow:false});
- bag(3.8,2.5,0x2a2a30,.4,.8);box(.3,.38,.12,4.15,1.22,2.48,M(0x3a6ea8,.85),{ry:.3}); // chips bag-ish
- plane(.62,1.05,3.95,1.85,4.46,mirrorM,{ry:Math.PI});
- box(.7,1.13,.04,3.95,1.85,4.49,darkWood);
- garland(3.55,2.45,4.4,4.35,2.45,4.4,.12,16);garland(4.35,2.45,4.4,4.35,1.3,4.4,.05,12);
- // life clutter: sneakers, boots, water pack, boxes, bags, purple bin, Billa bag
- shoes(5.5,4.05,.4);shoes(4.75,3.9,-.3,0x3a3a40);shoes(6.05,2.55,1.4,0x1c1c20);
- for(let i=0;i<6;i++)cyl(.045,.045,.3,4.55+(i%3)*.1,.15,3.35+Math.floor(i/3)*.1,glassM,{shadow:false});
- box(.42,.3,.34,4.35,.15,3.85,M(0xb08a5a,.95),{ry:.2});box(.38,.26,.3,4.38,.43,3.85,M(0xc09a68,.95),{ry:-.1});
- bag(5.95,4.15,0xe8e2d4,.2,1.1);bag(5.6,4.2,0xf2d13c,-.2,1);bag(4.9,4.25,0xe8e2d4,.5,.9);
- box(.36,.42,.3,4.15,.21,1.65,M(0x8a6fc9,.9),{collide:true}); // purple bin
- bottle(3.85,0,1.35,0x2a1a12,.3,.045);bottle(3.98,0,1.3,0x1c2a1c,.3,.045);
- garland(3.6,2.3,1.2,6.3,2.35,4.35,.3,34);
+ bag(5.05,4.22,0xe8e2d4,.2,1.05);bag(5.5,4.25,0xf2d13c,-.2,.95);bag(5.95,4.2,0xe8e2d4,.5,.9);
+ box(.4,.32,.34,4.72,.16,4.22,M(0xb08a5a,.95),{ry:.15});
+ shoes(5.35,3.95,.4,0x3a3a40);shoes(6.05,3.15,1.4,0x1c1c20);
+ // tall wardrobe with black stripe straight ahead (west end of niche, facing the door)
+ box(.62,2.15,1.2,3.72,1.08,3.85,TM(woodTex,.65),{collide:true});
+ box(.04,.3,1.02,4.05,1.12,3.85,black);
+ cyl(.012,.012,.3,4.07,1.12,3.62,chrome,{shadow:false});cyl(.012,.012,.3,4.07,1.12,4.08,chrome,{shadow:false});
+ box(.55,.28,.95,3.72,2.3,3.85,M(0x8a6a4a,.9));box(.45,.22,.7,3.7,2.55,3.8,M(0xd8a8b8,.9));
+ shoes(4.35,4.15,-.3);shoes(4.3,3.45,.9,0x1c1c20);
+ // shoe cabinet against the protruding wall, hall side; mirror+garland on the wall above/beside
+ box(.9,1.02,.34,3.8,.51,2.02,white,{collide:true});
+ box(.84,.03,.02,3.8,.72,2.2,M(0xcccccc,.6),{shadow:false});
+ bag(3.62,2.02,0x2a2a30,.4,.75);box(.3,.38,.12,4.02,1.22,2.0,M(0x3a6ea8,.85),{ry:.3}); // bag + chips on top
+ plane(.62,1.0,3.8,1.92,1.85,mirrorM);            // mirror on hall face of the wall, over shoe cabinet
+ box(.7,1.08,.04,3.8,1.92,1.82,darkWood);
+ garland(3.38,2.52,1.9,4.22,2.52,1.9,.1,16);garland(4.22,2.52,1.9,4.22,1.42,1.9,.04,12);
+ garland(3.38,2.52,1.9,3.38,1.42,1.9,.04,12);
+ // boxes, water pack and sneakers in front of shoe cabinet / by the wall corner
+ box(.42,.3,.34,3.55,.15,2.55,M(0xb08a5a,.95),{ry:.2});box(.38,.26,.3,3.58,.43,2.55,M(0xc09a68,.95),{ry:-.1});
+ for(let i=0;i<6;i++)cyl(.045,.045,.3,4.32+(i%3)*.1,.15,2.5+Math.floor(i/3)*.1,glassM,{shadow:false});
+ shoes(4.15,2.95,.5);
+ // purple bin, Billa bag and bottles by the passage corner (east end of the wall)
+ box(.36,.42,.3,5.28,.21,2.18,M(0x8a6fc9,.9),{collide:true});
+ bag(5.68,2.3,0xf2d13c,-.3,.95);
+ bottle(5.02,0,2.32,0x2a1a12,.3,.045);bottle(5.14,0,2.42,0x1c2a1c,.3,.045);
+ garland(4.9,2.35,1.86,6.35,2.35,3.2,.28,26);
 })();
 
 // ---------- fridge + yoga mat + applicator ----------
 (function fridge(){
- const g=new THREE.Group();g.position.set(4.05,0,.55);scene.add(g);
+ const g=new THREE.Group();g.position.set(4.42,0,1.34);scene.add(g); // back to the wall (z=1.75), front to living
  box(.68,1.78,.62,0,.89,0,white,{parent:g,collide:false});
- colliders.push({x1:3.68,x2:4.42,z1:.2,z2:.9});
+ colliders.push({x1:4.05,x2:4.79,z1:1.0,z2:1.68});
  plane(.64,1.7,0,.92,-.32,TM(magnetTex,.55),{ry:Math.PI,parent:g});
  plane(.58,1.7,-.35,.92,0,TM(magnetTex,.55),{ry:-Math.PI/2,parent:g});
  box(.66,.05,.6,0,1.18,-.01,M(0xe8ddc4,.6),{parent:g});
  box(.4,.16,.3,-.05,1.88,0,M(0x3a3a40,.9),{parent:g});
- cyl(.075,.075,.72,3.55,.36,1.25,M(0xe8a8c8,.9),{collide:true}); // pink yoga mat
- cyl(.06,.06,.42,3.38,.21,1.28,M(0xf0b8c8,.9));
- box(.62,.07,.42,3.0,.035,1.75,black); // applicator mat
- for(let i=0;i<8;i++)for(let j=0;j<4;j++)cyl(.018,.018,.02,2.78+i*.065,.085,1.62+j*.085,white,{shadow:false});
- garland(3.65,2.25,.1,3.65,2.25,2.6,.25,24);
+ cyl(.075,.075,.72,4.98,.36,1.42,M(0xe8a8c8,.9),{collide:true}); // pink yoga mat by fridge side, at the wall
+ cyl(.06,.06,.42,5.16,.21,1.45,M(0xf0b8c8,.9));
+ box(.62,.07,.42,5.55,.035,1.15,black); // applicator mat in the corner by the fridge
+ for(let i=0;i<8;i++)for(let j=0;j<4;j++)cyl(.018,.018,.02,5.33+i*.065,.085,1.02+j*.085,white,{shadow:false});
+ garland(3.3,2.35,1.62,4.85,2.35,1.62,.18,24); // fairy lights along living face of the wall
 })();
 
 // ---------- kitchen (north) ----------
@@ -455,7 +470,7 @@ function flowers(x,y,z){cyl(.055,.04,.24,x,y+.12,z,glassM,{shadow:false});
 flushFairy();
 
 // ---------- controls ----------
-const player={x:5.75,z:3.35,yaw:2.25,pitch:-.04,vx:0,vz:0,bob:0};
+const player={x:5.95,z:3.9,yaw:1.42,pitch:-.04,vx:0,vz:0,bob:0};
 const keys={};let locked=false,started=false;
 addEventListener('keydown',e=>keys[e.code]=true);
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -492,7 +507,7 @@ function roomName(x,z){
  if(x>4.62&&z<-1.7)return'Ванная 🛁';
  if(x<-2&&z<-.5)return'Спальня 🌙';
  if(z<-2.55&&x>.3)return'Кухня 🍳';
- if(x>3.4&&z>1.1)return'Прихожая 🧥';
+ if(x>3.15&&z>1.75)return'Прихожая 🧥';
  if(x<-3.1&&z>1.6)return'Столовая · мольберт Ольги 🎨';
  return'Гостиная 🛋️'}
 // minimap plan
@@ -501,12 +516,17 @@ function drawPlan(){const W=340,H=244,sx=W/13.6,sz=H/9.6,ox=W/2,oz=H/2;
  plan.clearRect(0,0,W,H);plan.fillStyle='#2c2018';plan.fillRect(0,0,W,H);
  const rect=(x1,z1,x2,z2,c)=>{plan.fillStyle=c;plan.fillRect(ox+x1*sx,oz+z1*sz,(x2-x1)*sx,(z2-z1)*sz)};
  rect(-6.5,-4.5,6.5,4.5,'#4a3826');rect(-6.5,-4.5,-2,-.5,'#6a3a3a');rect(4.62,-4.5,6.5,-1.7,'#3a5a6a');
- rect(.3,-4.5,4.62,-2.55,'#7a5c34');rect(3.4,1.1,6.5,4.5,'#5c4a34');
+ rect(.3,-4.5,4.62,-2.55,'#7a5c34');rect(3.15,1.75,6.5,4.5,'#5c4a34');
  plan.strokeStyle='#e8d8c0';plan.lineWidth=2;plan.strokeRect(ox-6.5*sx,oz-4.5*sz,13*sx,9*sz);
  plan.fillStyle='#f0dcc0';plan.font='17px sans-serif';
  plan.fillText('спальня',ox-6.2*sx,oz-3.9*sz);plan.fillText('ванная',ox+4.85*sx,oz-3.9*sz);
  plan.fillText('кухня',ox+1.4*sx,oz-3.9*sz);plan.fillText('гостиная',ox-2.6*sx,oz+1.2*sz);
- plan.fillText('прихожая',ox+4.0*sx,oz+3.9*sz);
+ plan.fillText('прихожая',ox+4.35*sx,oz+4.15*sz);
+ // wall segment + fridge/shoe + wardrobe on the plan
+ plan.strokeStyle='#f0dcc0';plan.lineWidth=4;plan.beginPath();
+ plan.moveTo(ox+3.2*sx,oz+1.75*sz);plan.lineTo(ox+4.9*sx,oz+1.75*sz);plan.stroke();
+ plan.beginPath();plan.moveTo(ox+3.3*sx,oz+3.12*sz);plan.lineTo(ox+4.35*sx,oz+3.12*sz);plan.stroke();
+ rect(4.05,1.0,4.79,1.68,'#e8e2d4');rect(3.35,1.85,4.25,2.2,'#cfc4ae');rect(3.4,3.25,4.05,4.45,'#a87c50');
  const px=ox+player.x*sx,pz=oz+player.z*sz;
  plan.strokeStyle='#ffd76a';plan.lineWidth=3;plan.beginPath();plan.moveTo(px,pz);
  plan.lineTo(px-Math.sin(player.yaw)*22,pz-Math.cos(player.yaw)*22);plan.stroke();
