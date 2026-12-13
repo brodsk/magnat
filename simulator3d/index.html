@@ -268,6 +268,7 @@ function textPlane(text, w, h, opts, x, y, z, ry = 0, parent = scene) {
 /* ---------------- colliders (AABB) ---------------- */
 const colliders = [];
 const peopleIdle = [];   // коллеги: дыхание, повороты головы, жесты
+const abbJoints = [];    // робот ABB: лёгкий поворот тумбы
 function collide(minX, maxX, minZ, maxZ) { colliders.push({ minX, maxX, minZ, maxZ }); }
 
 /* ================================================================
@@ -1290,6 +1291,10 @@ const fanBlades = [];
       color: opts.shorts ? 0x3a3f45 : 0x20242a, roughness: .88 });
     const shoeMat = new THREE.MeshStandardMaterial({ color: opts.shoe ?? 0x22262b, roughness: .7 });
     const female = !!opts.ponytail;
+    const myShirt = opts.shirt ? new THREE.MeshStandardMaterial({
+      color: opts.shirt, roughness: .88 }) : shirtMat;
+    const handMat = opts.gloves ? new THREE.MeshStandardMaterial({
+      color: 0xf2f0ea, roughness: .85 }) : skinMat;
     const hipW = female ? .105 : .115, shW = female ? .185 : .215;   // полуширина таза/плеч
 
     /* ноги: бедро -> колено -> голень -> кроссовок */
@@ -1318,12 +1323,14 @@ const fanBlades = [];
     /* таз и торс (группа торса дышит в idle) */
     const torso = new THREE.Group(); torso.position.y = .96; g.add(torso);
     ball(torso, .16, pantsMat, 0, .02, 0, 1.12, .72, .82);              // таз
-    ball(torso, .185, shirtMat, 0, .24, .005, 1.08, 1.18, .74);         // живот/поясница
-    ball(torso, .19, shirtMat, 0, .42, 0, female ? 1.02 : 1.16, .92, .72); // грудь
-    limb(torso, [-shW, .52, 0], [shW, .52, 0], .085, shirtMat);         // плечевой пояс
-    cyl(.075, .085, .07, shirtMat, 0, .565, 0, torso, 14);              // воротник
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(.33, .165), logoMat);
-    back.position.set(0, .44, .148); back.rotation.x = -.06; torso.add(back);
+    ball(torso, .185, myShirt, 0, .24, .005, 1.08, 1.18, .74);         // живот/поясница
+    ball(torso, .19, myShirt, 0, .42, 0, female ? 1.02 : 1.16, .92, .72); // грудь
+    limb(torso, [-shW, .52, 0], [shW, .52, 0], .085, myShirt);         // плечевой пояс
+    cyl(.075, .085, .07, myShirt, 0, .565, 0, torso, 14);              // воротник
+    if (!opts.noLogo) {
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(.33, .165), logoMat);
+      back.position.set(0, .44, .148); back.rotation.x = -.06; torso.add(back);
+    }
     cyl(.048, .055, .13, skinMat, 0, .6, 0, torso, 12);                 // шея
 
     /* голова: череп, челюсть, уши, нос, глаза, брови, рот */
@@ -1370,18 +1377,18 @@ const fanBlades = [];
       const sh = [side * shW, .5, 0];
       const grp = new THREE.Group(); grp.position.set(sh[0], sh[1] + .96, 0); g.add(grp);
       const rel = p => [p[0] - sh[0], p[1] - .5, p[2]];
-      ball(grp, .082, shirtMat, 0, 0, 0);                               // плечевой сустав
+      ball(grp, .082, myShirt, 0, 0, 0);                               // плечевой сустав
       const midUpper = [sh[0] + (elbow[0] - sh[0]) * .45, .5 + (elbow[1] - .5) * .45,
         elbow[2] * .45];
-      limb(grp, [0, 0, 0], rel(midUpper), .068, shirtMat);              // рукав
+      limb(grp, [0, 0, 0], rel(midUpper), .068, myShirt);              // рукав
       limb(grp, rel(midUpper), rel(elbow), .052, skinMat);              // плечо ниже рукава
       ball(grp, .047, skinMat, ...rel(elbow));                          // локоть
       limb(grp, rel(elbow), rel(wrist), .044, skinMat);                 // предплечье
       const hand = new THREE.Group(); hand.position.set(...rel(wrist)); grp.add(hand);
-      ball(hand, .045, skinMat, 0, -.035, -.01, .82, 1.15, .5);         // ладонь
+      ball(hand, .045, handMat, 0, -.035, -.01, .82, 1.15, .5);         // ладонь
       for (let f = -1; f <= 1; f++)                                     // пальцы
-        limb(hand, [f * .024, -.07, -.012], [f * .026, -.115, -.02], .011, skinMat);
-      limb(hand, [side * -.04, -.03, -.02], [side * -.058, -.075, -.035], .012, skinMat); // большой
+        limb(hand, [f * .024, -.07, -.012], [f * .026, -.115, -.02], .011, handMat);
+      limb(hand, [side * -.04, -.03, -.02], [side * -.058, -.075, -.035], .012, handMat); // большой
       return grp;
     }
     // позы в координатах торса (y от таза .96): elbow/wrist
@@ -1391,6 +1398,7 @@ const fanBlades = [];
       crossed: { L: [[-.34, .14, -.06], [.17, .34, -.16]], R: [[.34, .14, -.06], [-.17, .27, -.18]] },
       crate:   { L: [[-.37, .2, .04], [-.16, .05, -.03]], R: [[.34, .16, -.12], [.36, -.02, -.2]] },
       down:    { L: [[-.3, .2, .02], [-.27, -.02, -.05]], R: [[.3, .2, .02], [.27, -.02, -.05]] },
+      inspect: { L: [[-.34, .18, -.18], [-.14, .28, -.44]], R: [[.34, .18, -.18], [.14, .24, -.44]] },
     };
     const pose = poses[opts.pose ?? 'down'];
     const armL = arm(-1, pose.L[0], pose.L[1]);
@@ -1409,6 +1417,193 @@ const fanBlades = [];
     { pose: 'down', look: 'side', grey: true, bald: true });
   colleague(1.5, -.8, -.2, 1.8, 0xc98a5e, 0x3a3a3a,
     { pose: 'down', look: 'machine', beard: true });
+/* ================================================================
+   ПО ФОТО СЕРГЕЯ: Вова у монитора (D10), робот ABB у ленты,
+   складской уголок с погрузчиком Yale №15
+   ================================================================ */
+{
+  /* --- Вова: светло-серая футболка, белые перчатки, осматривает деталь
+         у монитора оператора, табличка D10 / 8. на стойке над ним --- */
+  const vova = colleague(-6.35, -0.95, 1.22, 1.78, 0xeac39e, 0xb3a284,
+    { pose: 'inspect', look: 'inspect', shirt: 0xb9bcc0, noLogo: true, gloves: true });
+  // чёрная деталь (рамка) в руках перед грудью
+  const partMat = new THREE.MeshPhysicalMaterial({ color: 0x0c0e11, roughness: .18,
+    metalness: .1, clearcoat: .9, clearcoatRoughness: .12 });
+  const heldPart = new THREE.Group();
+  heldPart.position.set(0, 1.3, -.46); heldPart.rotation.x = .55; vova.add(heldPart);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.2, .042, 10, 36), partMat);
+  ring.scale.set(1.3, .85, 1); ring.castShadow = true; heldPart.add(ring);
+  box(.46, .045, .05, partMat, 0, -.02, 0, heldPart);                  // перемычка детали
+  box(.05, .3, .05, partMat, -.12, 0, 0, heldPart);
+  box(.16, .06, .09, partMat, .3, -.14, 0, heldPart);                  // выступ-крепление
+  // табличка D10 / 8. на стойке
+  const sign = new THREE.Group(); sign.position.set(-5.72, 0, .28); scene.add(sign);
+  cyl(.035, .035, 3.1, MAT.darkSteel, 0, 1.55, 0, sign, 12);
+  box(.34, .06, .34, MAT.darkSteel, 0, .03, 0, sign);
+  box(.82, 1.04, .04, MAT.white, 0, 2.62, 0, sign);
+  const dc = document.createElement('canvas'); dc.width = 400; dc.height = 512;
+  const dg = dc.getContext('2d');
+  dg.fillStyle = '#f4f5f6'; dg.fillRect(0, 0, 400, 512);
+  dg.fillStyle = '#14181c'; dg.textAlign = 'center';
+  dg.font = 'bold 168px Arial'; dg.fillText('D10', 200, 215);
+  dg.font = '26px Arial'; dg.fillStyle = '#5a646c';
+  dg.fillText('Internal workplace No.', 200, 300);
+  dg.fillStyle = '#14181c'; dg.font = 'bold 120px Arial'; dg.fillText('8.', 200, 455);
+  const signFace = new THREE.Mesh(new THREE.PlaneGeometry(.78, 1.0),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(dc) }));
+  signFace.position.set(0, 2.62, .025); sign.add(signFace);           // лицом в проход (+Z)
+  collide(-5.88, -5.56, .12, .44);                                     // стойка D10
+
+  /* --- робот ABB с рукой-манипулятором у восточного конца ленты,
+         снаружи клетки: белая рука, синее основание, кабели,
+         ящик и куча чёрных литников на полу рядом --- */
+  function seg(parent, a, b, r, mat) {
+    const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
+    const dir = vb.clone().sub(va), len = dir.length();
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(.01, len - r * .5), 4, 12), mat);
+    m.position.copy(va).add(vb).multiplyScalar(.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    m.castShadow = true; parent.add(m); return m;
+  }
+  const abbWhite = new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: .42, metalness: .25 });
+  const abbBlue = new THREE.MeshStandardMaterial({ color: 0x1c4f9c, roughness: .55, metalness: .3 });
+  const abb = new THREE.Group(); abb.position.set(4.45, 0, -2.75); scene.add(abb);
+  cyl(.52, .58, .5, abbBlue, 0, .25, 0, abb);                          // синее основание
+  box(1.15, .12, 1.15, abbBlue, 0, .06, 0, abb);                       // плита основания
+  const abbTurret = new THREE.Group(); abbTurret.position.y = .5; abb.add(abbTurret);
+  cyl(.4, .46, .42, abbWhite, 0, .21, 0, abbTurret);                   // поворотная тумба
+  const shoulder = [0, .52, 0], elbow = [-.95, 1.62, -.15], wrist = [-1.75, 1.05, -.3];
+  const shBall = new THREE.Mesh(new THREE.SphereGeometry(.3, 20, 16), abbWhite);
+  shBall.position.set(...shoulder); shBall.castShadow = true; abbTurret.add(shBall);
+  seg(abbTurret, shoulder, elbow, .21, abbWhite);                      // плечо
+  const elBall = new THREE.Mesh(new THREE.SphereGeometry(.24, 20, 16), abbWhite);
+  elBall.position.set(...elbow); elBall.castShadow = true; abbTurret.add(elBall);
+  seg(abbTurret, elbow, wrist, .155, abbWhite);                        // предплечье к ленте
+  const wrBall = new THREE.Mesh(new THREE.SphereGeometry(.17, 18, 14), abbWhite);
+  wrBall.position.set(...wrist); wrBall.castShadow = true; abbTurret.add(wrBall);
+  seg(abbTurret, wrist, [-1.85, .62, -.32], .09, MAT.darkSteel);       // запястье вниз
+  box(.34, .07, .2, MAT.darkSteel, -1.85, .58, -.32, abbTurret);       // захват
+  for (const dz of [-.07, .07])
+    box(.05, .22, .05, MAT.steel, -1.98, .44, -.32 + dz, abbTurret);   // пальцы захвата
+  // кабели вдоль руки: чёрная гофра + цветные провода
+  const cableCols = [0x171a1e, 0x1c6fc4, 0xd7261e, 0xf7c500];
+  cableCols.forEach((col, i) => {
+    const off = (i - 1.5) * .045;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(.25, .15, .3 + off),
+      new THREE.Vector3(-.35, 1.05, .22 + off),
+      new THREE.Vector3(elbow[0] + .1, elbow[1] + .18, elbow[2] + .2 + off),
+      new THREE.Vector3(wrist[0] + .15, wrist[1] + .22, wrist[2] + .12 + off)]);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, i === 0 ? .05 : .022, 7),
+      new THREE.MeshStandardMaterial({ color: col, roughness: .6 }));
+    tube.castShadow = true; abbTurret.add(tube);
+  });
+  textPlane('ABB', .42, .18,
+    { w: 360, h: 154, bg: '#e6e2d8', fg: '#d7261e', font: 'bold 104px Arial' },
+    -.42, 1.15, .13, .5, abbTurret);                                   // логотип на плече
+  abbJoints.push({ g: abbTurret, phase: 1.3 });                        // лёгкий поворот в animate
+  collide(3.85, 5.05, -3.35, -2.15);                                   // основание ABB
+  // серый ящик с литниками + куча литников на полу у робота
+  const abbBox = new THREE.Group(); abbBox.position.set(4.5, 0, -1.2); abbBox.rotation.y = .12;
+  scene.add(abbBox);
+  box(.95, .07, .7, MAT.crateGrey, 0, .1, 0, abbBox);
+  for (const dz of [-.35, .35]) box(.95, .5, .05, MAT.crateGrey, 0, .38, dz, abbBox);
+  for (const dx of [-.475, .475]) box(.05, .5, .7, MAT.crateGrey, dx, .38, 0, abbBox);
+  box(.85, .08, .6, MAT.black, 0, .52, 0, abbBox);                     // литники в ящике
+  collide(3.95, 5.05, -1.62, -.78);                                    // ящик литников ABB
+  const pile = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(.009, .009, .18, 5),
+    new THREE.MeshStandardMaterial({ color: 0x101214, roughness: .5 }), 160);
+  {
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < 160; i++) {                                    // куча на полу между ящиком и клеткой
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * .55;
+      dummy.position.set(3.95 + Math.cos(a) * r, .03 + Math.random() * .07,
+        -1.85 + Math.sin(a) * r * .8);
+      dummy.rotation.set(Math.PI / 2 + (Math.random() - .5), Math.random() * Math.PI,
+        (Math.random() - .5));
+      dummy.updateMatrix(); pile.setMatrixAt(i, dummy.matrix);
+    }
+  }
+  pile.castShadow = true; scene.add(pile);
+
+  /* --- складской уголок в юго-западном углу зала: стеллажи с октабинами
+         и мешками гранулята, жёлтый погрузчик Yale №15 --- */
+  const rackBlue = new THREE.MeshStandardMaterial({ color: 0x1c5fc4, roughness: .5, metalness: .4 });
+  const rackOrange = new THREE.MeshStandardMaterial({ color: 0xe86a17, roughness: .5, metalness: .3 });
+  const cardboard = new THREE.MeshStandardMaterial({ color: 0xb08a57, roughness: .9 });
+  const bagMat = new THREE.MeshStandardMaterial({ color: 0xe9edf0, roughness: .85 });
+  function octabin(parent, x, y, z, s = 1) {
+    const o = cyl(.56 * s, .56 * s, 1.05 * s, cardboard, x, y + .53 * s, z, parent, 8);
+    o.rotation.y = .4;
+    cyl(.58 * s, .58 * s, .07 * s, MAT.blue, x, y + 1.09 * s, z, parent, 8).rotation.y = .4;
+    return o;
+  }
+  function bagStack(parent, x, y, z, rows = 5) {
+    for (let i = 0; i < rows; i++) {
+      const b = box(.98, .21, .66, bagMat, x + (i % 2 ? .03 : -.03), y + .11 + i * .215, z, parent);
+      b.rotation.y = (i % 2 ? .04 : -.03);
+    }
+    textPlane('ExxonMobil', .62, .16,
+      { w: 520, h: 134, bg: '#e9edf0', fg: '#20262d', font: 'bold 62px Arial' },
+      x, y + .11 + (rows - 2) * .215, z + .345, 0, parent);            // подпись на мешке
+  }
+  function rackUnit(zc) {
+    const rack = new THREE.Group(); rack.position.set(-13.45, 0, zc); scene.add(rack);
+    for (const dx of [-.5, .5]) for (const dz of [-1.6, 0, 1.6])
+      box(.14, 4.7, .14, rackBlue, dx, 2.35, dz, rack);                // синие стойки
+    for (const y of [.25, 1.75, 3.25, 4.55]) {
+      box(.1, .16, 3.35, rackOrange, .5, y, 0, rack);                  // оранжевые балки
+      box(.1, .16, 3.35, rackOrange, -.5, y, 0, rack);
+      box(1.05, .05, 3.3, MAT.darkSteel, 0, y + .1, 0, rack);          // настил
+    }
+    octabin(rack, 0, .38, -1.05); octabin(rack, 0, .38, .35, .92);     // октабины внизу
+    bagStack(rack, 0, .38, 1.25, 4);                                   // мешки внизу
+    octabin(rack, 0, 1.88, -.75, .95); bagStack(rack, 0, 1.88, .75, 5);
+    octabin(rack, 0, 3.38, -1.0, .9); octabin(rack, 0, 3.38, .55, .85);
+    box(.95, .8, 1.0, cardboard, 0, 4.05, 1.3, rack);                  // коробка наверху
+    collide(-14.05, -12.85, zc - 1.75, zc + 1.75);
+  }
+  rackUnit(4.6);
+  rackUnit(8.4);
+  // паллета с мешками гранулята на полу у стеллажей
+  box(1.15, .13, 1.0, cardboard, -12.15, .07, 6.55);
+  bagStack(scene, -12.15, .14, 6.55, 6);
+  collide(-12.8, -11.5, 5.95, 7.15);
+
+  /* погрузчик Yale №15: жёлтый корпус, мачта, вилы, сиденье, надпись Yale */
+  const yale = new THREE.Group(); yale.position.set(-10.9, 0, 8.6); yale.rotation.y = -.5;
+  scene.add(yale);
+  const yaleYellow = new THREE.MeshStandardMaterial({ color: 0xf2b705, roughness: .45, metalness: .25 });
+  box(1.95, .78, .98, yaleYellow, -.15, .62, 0, yale);                 // корпус
+  box(.7, .55, .9, yaleYellow, -.95, .55, 0, yale);                    // задняя часть/батарея
+  box(.5, .34, .7, MAT.black, -.95, .72, .18, yale);                   // аккумуляторный отсек
+  textPlane('smart', .34, .13,
+    { w: 340, h: 130, bg: '#f4f5f6', fg: '#d7261e', font: 'bold 72px Arial' },
+    -.95, .72, .545, 0, yale);
+  for (const dz of [-.42, .42]) box(.16, 3.1, .16, MAT.black, .88, 1.85, dz, yale); // мачта
+  box(.14, .18, 1.0, MAT.black, .88, 3.32, 0, yale);                   // верх мачты
+  box(.12, .85, .95, MAT.black, 1.02, .62, 0, yale);                   // каретка вил
+  for (const dz of [-.27, .27]) box(1.25, .05, .14, MAT.steel, 1.68, .09, dz, yale); // вилы
+  for (const dx of [-.75, .45]) for (const dz of [-.44, .44])
+    box(.09, 1.55, .09, MAT.black, dx, 1.75, dz, yale);                // стойки защиты
+  box(1.45, .08, 1.0, yaleYellow, -.15, 2.56, 0, yale);                // крыша защиты оператора
+  box(.52, .14, .52, MAT.black, -.45, 1.12, 0, yale);                  // сиденье
+  box(.14, .62, .52, MAT.black, -.72, 1.45, 0, yale);                  // спинка
+  const wheelF = cyl(.3, .3, .2, MAT.black, .62, .3, .5, yale); wheelF.rotation.x = Math.PI / 2;
+  const wheelF2 = cyl(.3, .3, .2, MAT.black, .62, .3, -.5, yale); wheelF2.rotation.x = Math.PI / 2;
+  const wheelR = cyl(.24, .24, .18, MAT.black, -.95, .24, .48, yale); wheelR.rotation.x = Math.PI / 2;
+  const wheelR2 = cyl(.24, .24, .18, MAT.black, -.95, .24, -.48, yale); wheelR2.rotation.x = Math.PI / 2;
+  cyl(.05, .05, .5, MAT.black, .25, 1.35, .3, yale).rotation.z = .5;   // рычаг управления
+  textPlane('Yale', .72, .3,
+    { w: 480, h: 200, bg: '#f2b705', fg: '#171a1e', font: 'bold 128px Arial' },
+    -.25, .68, .5, 0, yale);                                           // надпись Yale на боку
+  textPlane('15', .3, .3,
+    { w: 220, h: 220, bg: '#f4f5f6', fg: '#1c4f9c', font: 'bold 130px Arial' },
+    .45, .95, .5, 0, yale);                                            // номер 15
+  collide(-12.35, -9.15, 7.55, 9.65);                                  // погрузчик (с запасом на вилы)
+}
+
 }
 
 /* ---------------- маркер цели ---------------- */
@@ -1915,6 +2110,7 @@ function animate() {
   }
 
   for (const f of fanBlades) f.rotation.z += dt * 9;   // вентиляторы
+  for (const j of abbJoints) j.g.rotation.y = Math.sin(elapsed * .45 + j.phase) * .16; // ABB
 
   // коллеги: дыхание, покачивание, повороты головы, жест к панели
   for (const p of peopleIdle) {
@@ -1923,7 +2119,10 @@ function animate() {
     p.torso.scale.set(1 + breath * .012, 1 + breath * .008, 1 + breath * .02);
     p.g.rotation.z = Math.sin(t * .45) * .012;                  // перенос веса
     p.g.position.y = p.baseY + Math.abs(Math.sin(t * .45)) * .006;
-    if (p.look === 'panel') {                                   // девушка следит за панелью
+    if (p.look === 'inspect') {                                 // Вова осматривает деталь
+      p.head.rotation.y = Math.sin(t * .55) * .13;
+      p.head.rotation.x = .42 + Math.sin(t * .9) * .06;
+    } else if (p.look === 'panel') {                                   // девушка следит за панелью
       p.head.rotation.y = Math.sin(t * .6) * .14 - .1;
       p.head.rotation.x = .16 + Math.sin(t * 1.1) * .05;
     } else if (p.look === 'side') {                             // старший периодически оглядывается
