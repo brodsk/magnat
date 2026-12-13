@@ -43,6 +43,12 @@
   #prompt .key { display: inline-block; background: #ffc400; color: #14181c; border-radius: 6px;
     padding: 1px 9px; margin-right: 8px; font-weight: 800; }
 
+  #photo-btn { position: absolute; right: 14px; bottom: 14px; pointer-events: auto; cursor: pointer;
+    background: rgba(13,18,23,.82); border: 1px solid rgba(255,196,0,.7); color: #ffc400;
+    border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 700; }
+  #photo-btn:hover { background: rgba(60,48,8,.9); }
+  body.touch #photo-btn { bottom: 150px; }
+
   #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px;
     border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
 
@@ -59,9 +65,9 @@
 
   /* ---------- Start overlay ---------- */
   #overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center;
-    justify-content: center; background: radial-gradient(ellipse at 50% 35%, rgba(30,40,50,.88), rgba(8,11,14,.96));
+    justify-content: center; background: radial-gradient(ellipse at 50% 35%, rgba(30,40,50,.42), rgba(8,11,14,.62));
     padding: 18px; }
-  #overlay-card { max-width: 560px; text-align: center; }
+  #overlay-card { max-width: 560px; text-align: center; background: rgba(10,14,18,.78); border: 1px solid rgba(255,196,0,.35); border-radius: 18px; padding: 26px 30px; backdrop-filter: blur(5px); }
   #overlay-card .brand { letter-spacing: .35em; font-size: 13px; color: #ffc400; text-transform: uppercase; }
   #overlay-card h1 { font-size: clamp(26px, 5.5vw, 40px); margin: 10px 0 8px; line-height: 1.15; }
   #overlay-card p { color: #b9c6d0; font-size: 15.5px; line-height: 1.55; }
@@ -120,7 +126,7 @@
   <div id="prompt"><span class="key">E</span><span id="prompt-text"></span></div>
   <div id="controls-hint">
     <b>W A S D</b> — идти · <b>Shift</b> — бежать<br>
-    <b>Мышь</b> — обзор · <b>E</b> — действие · <b>Esc</b> — отпустить мышь
+    <b>Мышь</b> — обзор · <b>E</b> — действие · <b>F</b> — вид как на фото · <b>Esc</b> — отпустить мышь
   </div>
   <div id="done-banner">
     <h2>✅ Смена формы завершена</h2>
@@ -128,6 +134,7 @@
   </div>
   <div id="joystick"><div id="joystick-knob"></div></div>
   <button id="action-btn" disabled>Действие</button>
+  <button id="photo-btn" title="Клавиша F">📷 Вид как на фото</button>
 </div>
 
 <div id="overlay">
@@ -168,9 +175,21 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1a2129);
 scene.fog = new THREE.Fog(0x1a2129, 34, 70);
 
-const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.08, 120);
+const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.08, 120);
 const EYE = 1.68;
-const player = { pos: new THREE.Vector3(0.5, EYE, 8.2), yaw: 0.06, pitch: -0.04, bob: 0 };
+/* Кадр как на фото цеха: камера в проходе, слегка сверху, взгляд по диагонали
+   через жёлтую полосу на коллег спинами, машину Zhafir справа в глубине. */
+const PHOTO_VIEW = { x: 1.9, z: 9.9, yaw: 0.17, pitch: -0.155, height: 2.42 };
+const player = { pos: new THREE.Vector3(PHOTO_VIEW.x, EYE, PHOTO_VIEW.z),
+  yaw: PHOTO_VIEW.yaw, pitch: PHOTO_VIEW.pitch, bob: 0, eyeH: PHOTO_VIEW.height };
+function goPhotoView() {
+  player.pos.set(PHOTO_VIEW.x, EYE, PHOTO_VIEW.z);
+  player.yaw = PHOTO_VIEW.yaw; player.pitch = PHOTO_VIEW.pitch;
+  player.eyeH = PHOTO_VIEW.height; player.bob = 0;
+  camera.fov = innerWidth < innerHeight ? 72 : 60;   // портретный кадр фото
+  camera.updateProjectionMatrix();
+}
+goPhotoView();   // первый кадр — как на фото
 
 scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x3a4148, 0.95));
 const sun = new THREE.DirectionalLight(0xffffff, 1.9);
@@ -257,12 +276,14 @@ const HALL = { x: 15, zBack: -9, zFront: 12, h: 7.2 };
   floor.receiveShadow = true; scene.add(floor);
 
   // разметка: жёлтый проход и зелёная зона ячейки (как на фото)
-  const stripe = (w, d, x, z, color) => {
+  const stripe = (w, d, x, z, color, ry = 0) => {
     const s = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
       new THREE.MeshBasicMaterial({ color }));
-    s.rotation.x = -Math.PI / 2; s.position.set(x, 0.012, z); scene.add(s);
+    s.rotation.set(-Math.PI / 2, 0, ry); s.position.set(x, 0.012, z); scene.add(s);
   };
   stripe(30, .22, 0, 5.4, 0xf7c500);            // жёлтая линия прохода
+  stripe(34, .3, -.5, 6.1, 0xf7c500, -.30);     // диагональ как на фото
+  stripe(34, .12, -.5, 6.62, 0x2b3138, -.30);   // тёмная кромка прохода
   stripe(30, .22, 0, 8.6, 0xf7c500);
   stripe(.22, 3.2, -7.5, 7, 0xf7c500); stripe(.22, 3.2, 7.5, 7, 0xf7c500);
   // зелёный контур рабочей зоны у машины
@@ -517,7 +538,7 @@ const MOLD_CLOSED = .29, MOLD_OPEN = 1.12;
 /* ================================================================
    МОСТОВОЙ КРАН (жёлтый, под потолком) + стропы
    ================================================================ */
-const crane = { x: 4.5, z: .5, hookY: 4.6, attached: null, attachOffset: .95 };
+const crane = { x: 4.5, z: -1.1, hookY: 4.6, attached: null, attachOffset: .95 };
 let craneBridge, craneTrolley, craneCable, craneHook, straps, strapGeo;
 {
   for (const x of [-10.5, 10.5]) {                                     // подкрановые пути
@@ -685,9 +706,9 @@ function crateStack(x, z, mats, ry = 0, onDolly = true) {
 }
 crateStack(-6.3, .6, [MAT.crateGrey, MAT.crateGrey, MAT.blue]);
 crateStack(-6.2, -1.9, [MAT.blue, MAT.crateBlack, MAT.blue, MAT.blue]);
-crateStack(4.9, 1.4, [MAT.blue, MAT.blue, MAT.crateBlack, MAT.crateGrey, MAT.crateGrey]);
-crateStack(5.0, 3.1, [MAT.crateGrey, MAT.crateGrey]);
-crateStack(-3.4, 2.6, [MAT.crateGrey, MAT.crateGrey], .12);
+crateStack(3.25, 1.15, [MAT.blue, MAT.blue, MAT.crateBlack, MAT.crateGrey, MAT.crateGrey]);
+crateStack(2.95, 3.35, [MAT.blue, MAT.crateBlack]);
+crateStack(-2.05, 1.55, [MAT.crateGrey, MAT.crateGrey], .12);
 crateStack(9.8, -.6, [MAT.blue, MAT.crateBlack, MAT.blue, MAT.crateGrey], -.08);
 crateStack(-10.6, -3.4, [MAT.blue, MAT.blue, MAT.crateBlack]);
 crateStack(11.6, 3.4, [MAT.crateGrey, MAT.blue, MAT.crateGrey]);
@@ -917,10 +938,10 @@ const fanBlades = [];
       s.rotation.x = -Math.PI / 2; s.position.set(x + dx, .014, z + dz); scene.add(s);
     }
   };
-  spot(4.9, 1.4); spot(5.0, 3.1); spot(-3.4, 2.6); spot(-6.3, .6);
+  spot(3.25, 1.15); spot(2.95, 3.35); spot(-2.05, 1.55); spot(-6.3, .6);
 
   /* --- монитор на стойке слева + принтер этикеток --- */
-  const mon = new THREE.Group(); mon.position.set(-5.1, 0, 4.35); mon.rotation.y = .5;
+  const mon = new THREE.Group(); mon.position.set(-4.7, 0, 2.9); mon.rotation.y = .55;
   scene.add(mon);
   box(.14, 1.5, .14, MAT.darkSteel, 0, .75, 0, mon);
   box(.7, .08, .55, MAT.darkSteel, 0, .04, 0, mon);
@@ -948,10 +969,10 @@ const fanBlades = [];
   box(.95, .05, .34, MAT.black, 0, 1.02, .22, mon);          // клавиатура
   box(.55, .42, .5, MAT.lightGrey, .95, .85, 0, mon);        // принтер этикеток
   box(.4, .03, .3, MAT.white, .95, 1.09, .1, mon);
-  collide(-5.85, -4.35, 3.75, 4.95);
+  collide(-5.45, -3.95, 2.3, 3.5);
 
   /* --- стеллаж-ячейки на переднем плане слева (как на фото) --- */
-  const cubby = new THREE.Group(); cubby.position.set(-7.4, 0, 6.9); cubby.rotation.y = .32;
+  const cubby = new THREE.Group(); cubby.position.set(-3.7, 0, 7.7); cubby.rotation.y = .38;
   scene.add(cubby);
   box(2.5, 1.9, .06, MAT.lightGrey, 0, .95, -.3, cubby);
   for (let i = 0; i <= 4; i++) box(.06, 1.9, .62, MAT.crateGrey, -1.22 + i * .61, .95, 0, cubby);
@@ -960,10 +981,10 @@ const fanBlades = [];
     new THREE.MeshPhysicalMaterial({ color: 0xdfe9ee, transparent: true, opacity: .45,
       roughness: .15 }), -.7, 2.08, 0, cubby);
   clearBox.castShadow = false;
-  collide(-8.75, -6.05, 6.25, 7.55);
+  collide(-5.05, -2.35, 7.05, 8.35);
 
   /* --- стол контроля справа: чёрный коврик и хром-детали --- */
-  const insp = new THREE.Group(); insp.position.set(6.3, 0, 7.1); insp.rotation.y = -.22;
+  const insp = new THREE.Group(); insp.position.set(4.7, 0, 8.0); insp.rotation.y = -.34;
   scene.add(insp);
   box(3.1, .1, 1.25, MAT.lightGrey, 0, .92, 0, insp);
   box(3.1, .85, 1.1, new THREE.MeshStandardMaterial({ color: 0x9a7a52, roughness: .85 }),
@@ -978,10 +999,10 @@ const fanBlades = [];
   textPlane('KONTROLA', 1.1, .26,
     { w: 520, h: 124, bg: '#20262d', fg: '#f7c500', font: 'bold 68px Arial' },
     -1.0, 1.35, .2, 0, insp);
-  collide(4.65, 7.95, 6.35, 7.85);
+  collide(3.05, 6.35, 7.25, 8.75);
 
   /* --- зелёный конвейер слева в глубине --- */
-  const greenConv = new THREE.Group(); greenConv.position.set(-10.7, 0, .7); scene.add(greenConv);
+  const greenConv = new THREE.Group(); greenConv.position.set(-8.3, 0, .9); scene.add(greenConv);
   box(1.0, .12, 4.8, MAT.darkSteel, 0, .86, 0, greenConv);
   box(.88, .04, 4.7, new THREE.MeshStandardMaterial({ color: 0x1e7a46, roughness: .8 }),
     0, .94, 0, greenConv);
@@ -991,7 +1012,7 @@ const fanBlades = [];
   }
   for (const dz of [-2.2, 0, 2.2]) for (const dx of [-.42, .42])
     box(.08, .86, .08, MAT.darkSteel, dx, .43, dz, greenConv);
-  collide(-11.35, -10.05, -1.85, 3.25);
+  collide(-8.95, -7.65, -1.65, 3.45);
 
   /* --- коллеги в тёмных футболках MAGNA у машины ---
      Пропорции взрослого человека (~7.5 голов), суставы, лица, причёски,
@@ -1140,13 +1161,13 @@ const fanBlades = [];
       reach: opts.pose === 'reach' });
     return g;
   }
-  colleague(3.15, -1.15, 0, 1.82, 0xe8b48f, 0x4a3520, { shorts: true, pose: 'hips', look: 'scan' });
-  colleague(3.95, -1.35, -.25, 1.68, 0xd99e72, 0x241a12,
+  colleague(-.75, .95, .06, 1.82, 0xe8b48f, 0x4a3520, { shorts: true, pose: 'hips', look: 'scan' });
+  colleague(.18, .72, -.14, 1.68, 0xd99e72, 0x241a12,
     { ponytail: true, pose: 'reach', look: 'panel', shoe: 0x7a2e3a });
-  colleague(4.75, -1.1, .18, 1.76, 0xe0aa7e, 0x8a8a8a,
-    { pose: 'crossed', look: 'side', grey: true });
-  colleague(-8.9, 4.6, Math.PI * .72, 1.8, 0xc98a5e, 0x3a3a3a,
-    { pose: 'crate', look: 'machine', bald: true, beard: true });
+  colleague(1.18, .9, .1, 1.76, 0xe0aa7e, 0x8a8a8a,
+    { pose: 'down', look: 'side', grey: true, bald: true });
+  colleague(2.25, .62, -.2, 1.8, 0xc98a5e, 0x3a3a3a,
+    { pose: 'down', look: 'machine', beard: true });
 }
 
 /* ---------------- маркер цели ---------------- */
@@ -1516,10 +1537,15 @@ document.addEventListener('mousemove', e => {
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'KeyE' && started && nearTarget()) doStep();
+  if (e.code === 'KeyF' && started) goPhotoView();
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => keys[e.code] = false);
 actionBtn.addEventListener('click', () => { if (nearTarget()) doStep(); });
+document.getElementById('photo-btn').addEventListener('click', () => {
+  if (!started) { overlay.style.display = 'none'; started = true; }
+  goPhotoView();
+});
 
 /* виртуальный джойстик */
 const joy = { x: 0, y: 0, id: null };
@@ -1695,8 +1721,13 @@ function animate() {
   }
 
   if (started) movePlayer(dt);
+  // из «фото-высоты» камера мягко опускается на уровень глаз при движении
+  const moving = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD ||
+    Math.abs(joy.x) > .1 || Math.abs(joy.y) > .1;
+  if (moving && player.eyeH > EYE)
+    player.eyeH = Math.max(EYE, player.eyeH - dt * 1.1);
   camera.position.set(player.pos.x,
-    EYE + Math.sin(player.bob) * .035, player.pos.z);
+    player.eyeH + Math.sin(player.bob) * .035, player.pos.z);
   camera.rotation.order = 'YXZ';
   camera.rotation.y = player.yaw;
   camera.rotation.x = player.pitch;
