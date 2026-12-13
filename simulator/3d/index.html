@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>MAGNA · 3D-симулятор наладчика — смена формы</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #101418;
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; color: #eef2f5;
+    -webkit-user-select: none; user-select: none; touch-action: none; }
+  #scene { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #taskbar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    width: min(680px, calc(100vw - 24px)); background: rgba(13,18,23,.82);
+    border: 1px solid rgba(255,196,0,.55); border-radius: 12px; padding: 10px 16px 12px;
+    text-align: center; backdrop-filter: blur(4px); }
+  #task-step { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #ffc400; }
+  #task-title { font-size: clamp(17px, 3.4vw, 23px); font-weight: 700; margin-top: 2px; }
+  #task-hint { font-size: 13.5px; color: #b9c6d0; margin-top: 3px; line-height: 1.35; }
+  #progress { height: 5px; background: rgba(255,255,255,.14); border-radius: 3px; margin-top: 9px; overflow: hidden; }
+  #progress-fill { height: 100%; width: 0%; background: #ffc400; border-radius: 3px; transition: width .5s; }
+
+  #journal { position: absolute; top: 14px; right: 14px; width: 252px; max-height: 46vh;
+    background: rgba(13,18,23,.72); border: 1px solid rgba(255,255,255,.16); border-radius: 12px;
+    padding: 10px 12px; font-size: 12.5px; line-height: 1.45; overflow: hidden;
+    backdrop-filter: blur(4px); }
+  #journal h3 { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #8fa5b5;
+    margin-bottom: 6px; font-weight: 600; }
+  #journal-list { list-style: none; }
+  #journal-list li { padding: 2px 0; border-bottom: 1px dashed rgba(255,255,255,.07); color: #d7e1e9; }
+  #journal-list li b { color: #ffc400; font-weight: 600; }
+  #journal-list li.ok { color: #9fe8b1; }
+  #journal-list li.warn { color: #ffb199; }
+
+  #prompt { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%);
+    background: rgba(13,18,23,.88); border: 1px solid #ffc400; color: #fff;
+    padding: 9px 18px; border-radius: 999px; font-size: 16px; font-weight: 600;
+    display: none; white-space: nowrap; }
+  #prompt .key { display: inline-block; background: #ffc400; color: #14181c; border-radius: 6px;
+    padding: 1px 9px; margin-right: 8px; font-weight: 800; }
+
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px;
+    border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+
+  #controls-hint { position: absolute; left: 14px; bottom: 12px; font-size: 12.5px; color: #aebfca;
+    background: rgba(13,18,23,.62); border-radius: 10px; padding: 8px 12px; line-height: 1.55; }
+  #controls-hint b { color: #fff; }
+
+  #status-chip { position: absolute; left: 14px; top: 14px; background: rgba(13,18,23,.72);
+    border: 1px solid rgba(255,255,255,.16); border-radius: 12px; padding: 9px 13px; font-size: 13px; }
+  #status-chip .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    background: #37d67a; margin-right: 7px; box-shadow: 0 0 8px #37d67a; }
+  #status-chip.stopped .dot { background: #ff5347; box-shadow: 0 0 8px #ff5347; }
+  #status-chip.setup .dot { background: #ffc400; box-shadow: 0 0 8px #ffc400; }
+
+  /* ---------- Start overlay ---------- */
+  #overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center;
+    justify-content: center; background: radial-gradient(ellipse at 50% 35%, rgba(30,40,50,.88), rgba(8,11,14,.96));
+    padding: 18px; }
+  #overlay-card { max-width: 560px; text-align: center; }
+  #overlay-card .brand { letter-spacing: .35em; font-size: 13px; color: #ffc400; text-transform: uppercase; }
+  #overlay-card h1 { font-size: clamp(26px, 5.5vw, 40px); margin: 10px 0 8px; line-height: 1.15; }
+  #overlay-card p { color: #b9c6d0; font-size: 15.5px; line-height: 1.55; }
+  #overlay-card .keys { margin: 18px auto 4px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  #overlay-card .keys span { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 8px; padding: 6px 12px; font-size: 13.5px; }
+  #overlay-card .keys b { color: #ffc400; }
+  #start-btn { margin-top: 24px; pointer-events: auto; cursor: pointer; border: 0; border-radius: 12px;
+    background: #ffc400; color: #14181c; font-size: 19px; font-weight: 800; padding: 15px 42px;
+    box-shadow: 0 8px 30px rgba(255,196,0,.35); }
+  #start-btn:hover { background: #ffd23e; }
+  #overlay .small { margin-top: 14px; font-size: 12.5px; color: #7d8f9c; }
+
+  #done-banner { position: absolute; left: 50%; top: 34%; transform: translate(-50%,-50%) scale(.9);
+    background: rgba(10,26,16,.92); border: 2px solid #37d67a; border-radius: 16px;
+    padding: 22px 34px; text-align: center; opacity: 0; pointer-events: none; transition: all .45s; }
+  #done-banner.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  #done-banner h2 { color: #9fe8b1; font-size: 26px; }
+  #done-banner p { color: #cfe6d6; margin-top: 6px; font-size: 15px; }
+
+  /* ---------- Touch controls ---------- */
+  #joystick { position: absolute; left: 22px; bottom: 26px; width: 124px; height: 124px;
+    border-radius: 50%; background: rgba(255,255,255,.07); border: 2px solid rgba(255,255,255,.25);
+    display: none; pointer-events: auto; }
+  #joystick-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px;
+    border-radius: 50%; background: rgba(255,196,0,.85); }
+  #action-btn { position: absolute; right: 26px; bottom: 40px; width: 92px; height: 92px; border-radius: 50%;
+    background: rgba(255,196,0,.9); color: #14181c; font-size: 17px; font-weight: 800; border: 0;
+    display: none; pointer-events: auto; }
+  #action-btn:disabled { background: rgba(255,255,255,.18); color: rgba(255,255,255,.5); }
+  body.touch #joystick, body.touch #action-btn { display: block; }
+  body.touch #controls-hint { display: none; }
+  body.touch #journal { display: none; }
+  @media (max-width: 760px) { #journal { display: none; } #status-chip { top: auto; bottom: 170px; } }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="scene"></div>
+
+<div id="hud">
+  <div id="status-chip"><span class="dot"></span><span id="status-text">Машина: цикл идёт</span></div>
+  <div id="taskbar">
+    <div id="task-step">Смена формы · шаг 1 из 11</div>
+    <div id="task-title">Остановить цикл</div>
+    <div id="task-hint">Подойди к панели управления Zhafir</div>
+    <div id="progress"><div id="progress-fill"></div></div>
+  </div>
+  <div id="journal"><h3>Журнал участка</h3><ul id="journal-list"></ul></div>
+  <div id="crosshair"></div>
+  <div id="prompt"><span class="key">E</span><span id="prompt-text"></span></div>
+  <div id="controls-hint">
+    <b>W A S D</b> — идти · <b>Shift</b> — бежать<br>
+    <b>Мышь</b> — обзор · <b>E</b> — действие · <b>Esc</b> — отпустить мышь
+  </div>
+  <div id="done-banner">
+    <h2>✅ Смена формы завершена</h2>
+    <p id="done-text">Новая форма установлена, цикл запущен. Робот снимает детали на конвейер.</p>
+  </div>
+  <div id="joystick"><div id="joystick-knob"></div></div>
+  <button id="action-btn" disabled>Действие</button>
+</div>
+
+<div id="overlay">
+  <div id="overlay-card">
+    <div class="brand">Magna · литьевой участок</div>
+    <h1>3D-симулятор наладчика</h1>
+    <p>Ты — наладчик (nastavovač). Смена формы на термопластавтомате:
+       останови цикл, сними старую форму краном, поставь новую,
+       подключи воду и запусти производство. Бегай по цеху от первого лица,
+       иди за жёлтым маркером.</p>
+    <div class="keys">
+      <span><b>WASD</b> движение</span><span><b>Shift</b> бег</span>
+      <span><b>Мышь</b> обзор</span><span><b>E</b> действие</span>
+      <span>📱 джойстик + свайп</span>
+    </div>
+    <button id="start-btn">▶ Войти в цех</button>
+    <div class="small">Клик захватит мышь (pointer lock). Esc — выйти из захвата.</div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ================================================================
+   MAGNA · 3D-симулятор наладчика литьевого участка
+   Один файл, Three.js через CDN, без сборки.
+   ================================================================ */
+
+const container = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a2129);
+scene.fog = new THREE.Fog(0x1a2129, 34, 70);
+
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.08, 120);
+const EYE = 1.68;
+const player = { pos: new THREE.Vector3(0.5, EYE, 8.2), yaw: 0.06, pitch: -0.04, bob: 0 };
+
+scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x3a4148, 0.95));
+const sun = new THREE.DirectionalLight(0xffffff, 1.9);
+sun.position.set(9, 14, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -17; sun.shadow.camera.right = 17;
+sun.shadow.camera.top = 15; sun.shadow.camera.bottom = -15;
+sun.shadow.camera.far = 40; sun.shadow.bias = -0.0004;
+scene.add(sun);
+const fill = new THREE.PointLight(0xbfd4e6, 260, 40, 1.9);
+fill.position.set(-6, 6.4, 4); scene.add(fill);
+
+/* ---------------- helpers ---------------- */
+const MAT = {
+  white:  new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: .45, metalness: .12 }),
+  lightGrey: new THREE.MeshStandardMaterial({ color: 0xc9d1d8, roughness: .6, metalness: .25 }),
+  steel:  new THREE.MeshStandardMaterial({ color: 0x8d99a4, roughness: .35, metalness: .8 }),
+  darkSteel: new THREE.MeshStandardMaterial({ color: 0x454e57, roughness: .5, metalness: .7 }),
+  yellow: new THREE.MeshStandardMaterial({ color: 0xf7b500, roughness: .5, metalness: .25 }),
+  blue:   new THREE.MeshStandardMaterial({ color: 0x1c6fc4, roughness: .65 }),
+  crateGrey: new THREE.MeshStandardMaterial({ color: 0x9aa4ac, roughness: .8 }),
+  crateBlack: new THREE.MeshStandardMaterial({ color: 0x23272c, roughness: .8 }),
+  orange: new THREE.MeshStandardMaterial({ color: 0xe86a17, roughness: .55, metalness: .2 }),
+  red:    new THREE.MeshStandardMaterial({ color: 0xd7261e, roughness: .5 }),
+  green:  new THREE.MeshStandardMaterial({ color: 0x1faa59, roughness: .55 }),
+  black:  new THREE.MeshStandardMaterial({ color: 0x171a1e, roughness: .7 }),
+  glass:  new THREE.MeshPhysicalMaterial({ color: 0xa8c8dc, roughness: .08, metalness: 0,
+            transparent: true, opacity: .28, side: THREE.DoubleSide }),
+  belt:   new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: .9 }),
+};
+function box(w, h, d, mat, x = 0, y = 0, z = 0, parent = scene) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+function cyl(r1, r2, h, mat, x = 0, y = 0, z = 0, parent = scene, seg = 24) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+function labelTexture(text, { w = 512, h = 128, bg = '#141a20', fg = '#ffffff',
+                               font = 'bold 64px Arial', sub = '' } = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  g.fillStyle = fg; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, w / 2, sub ? h / 2 - 22 : h / 2);
+  if (sub) { g.font = '34px Arial'; g.fillStyle = '#9fb4c4'; g.fillText(sub, w / 2, h / 2 + 38); }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+}
+function textPlane(text, w, h, opts, x, y, z, ry = 0, parent = scene) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: labelTexture(text, opts) }));
+  m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m;
+}
+
+/* ---------------- colliders (AABB) ---------------- */
+const colliders = [];
+function collide(minX, maxX, minZ, maxZ) { colliders.push({ minX, maxX, minZ, maxZ }); }
+
+/* ================================================================
+   ЦЕХ: пол, разметка, стены, потолок
+   ================================================================ */
+const HALL = { x: 15, zBack: -9, zFront: 12, h: 7.2 };
+{
+  const floorCanvas = document.createElement('canvas');
+  floorCanvas.width = floorCanvas.height = 512;
+  const g = floorCanvas.getContext('2d');
+  g.fillStyle = '#b7bcc0'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 9000; i++) {
+    g.fillStyle = `rgba(${90 + Math.random() * 60},${95 + Math.random() * 60},${100 + Math.random() * 60},.16)`;
+    g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+  }
+  g.strokeStyle = 'rgba(70,76,82,.55)'; g.lineWidth = 3;
+  g.strokeRect(0, 0, 512, 512);
+  const floorTex = new THREE.CanvasTexture(floorCanvas);
+  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(10, 7);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALL.x * 2, HALL.zFront - HALL.zBack),
+    new THREE.MeshStandardMaterial({ map: floorTex, roughness: .55, metalness: .05 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, 0, (HALL.zFront + HALL.zBack) / 2);
+  floor.receiveShadow = true; scene.add(floor);
+
+  // разметка: жёлтый проход и зелёная зона ячейки (как на фото)
+  const stripe = (w, d, x, z, color) => {
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
+      new THREE.MeshBasicMaterial({ color }));
+    s.rotation.x = -Math.PI / 2; s.position.set(x, 0.012, z); scene.add(s);
+  };
+  stripe(30, .22, 0, 5.4, 0xf7c500);            // жёлтая линия прохода
+  stripe(30, .22, 0, 8.6, 0xf7c500);
+  stripe(.22, 3.2, -7.5, 7, 0xf7c500); stripe(.22, 3.2, 7.5, 7, 0xf7c500);
+  // зелёный контур рабочей зоны у машины
+  stripe(13.4, .16, 0, -1.15, 0x1faa59); stripe(13.4, .16, 0, 3.4, 0x1faa59);
+  stripe(.16, 4.55, -6.7, 1.12, 0x1faa59); stripe(.16, 4.55, 6.7, 1.12, 0x1faa59);
+  // пешеходный переход через проход
+  for (let i = 0; i < 5; i++) stripe(.55, 2.9, -1.6 + i * .8, 7, 0xe8ecef);
+
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xd6dade, roughness: .9 });
+  const back = box(HALL.x * 2, HALL.h, .3, wallMat, 0, HALL.h / 2, HALL.zBack);
+  back.castShadow = false;
+  box(.3, HALL.h, HALL.zFront - HALL.zBack, wallMat, -HALL.x, HALL.h / 2, 1.5).castShadow = false;
+  box(.3, HALL.h, HALL.zFront - HALL.zBack, wallMat, HALL.x, HALL.h / 2, 1.5).castShadow = false;
+  // рёбра стеновых панелей + окна под потолком
+  for (let x = -14; x <= 14; x += 2) box(.09, HALL.h, .06, MAT.lightGrey, x, HALL.h / 2, HALL.zBack + .18);
+  for (let x = -12; x <= 12; x += 4) {
+    const win = box(3.2, 1.5, .06, new THREE.MeshBasicMaterial({ color: 0xcfe4f2 }),
+      x, 5.9, HALL.zBack + .17);
+    win.castShadow = false;
+  }
+  textPlane('MAGNA', 6.4, 1.35, { w: 1024, h: 216, bg: '#20262d', fg: '#ffffff',
+    font: 'bold 150px Arial', sub: 'PLASTICS · LISOVŇA' }, 0, 4.35, HALL.zBack + .2);
+
+  // потолок: балки и светильники
+  for (let z = -8; z <= 11; z += 3.8) box(HALL.x * 2, .34, .3, MAT.darkSteel, 0, HALL.h - .2, z);
+  for (let x = -11; x <= 11; x += 5.5) for (let z = -6; z <= 9; z += 5) {
+    box(1.7, .09, .42, MAT.darkSteel, x, HALL.h - .55, z);
+    const lamp = box(1.55, .04, .32, new THREE.MeshBasicMaterial({ color: 0xfff6da }),
+      x, HALL.h - .61, z);
+    lamp.castShadow = false;
+  }
+  // трубы и кабельные лотки вдоль задней стены
+  const pipe = cyl(.14, .14, 29, MAT.steel, 0, 5.1, HALL.zBack + .55);
+  pipe.rotation.z = Math.PI / 2;
+  const pipe2 = cyl(.09, .09, 29, MAT.blue, 0, 4.78, HALL.zBack + .5);
+  pipe2.rotation.z = Math.PI / 2;
+}
+
+/* ================================================================
+   ТЕРМОПЛАСТАВТОМАТ (белый, узел смыкания слева, впрыск справа)
+   Машина стоит вдоль X, операторная сторона смотрит в +Z.
+   ================================================================ */
+const MACHINE_Z = -4;
+const MOLD_X = -2.38, MOLD_Y = 1.72;
+const machine = new THREE.Group(); scene.add(machine);
+let movingPlaten, guardDoor, statusLightMat, screenCtx, screenTex, hosesGroup;
+const valveWheels = [];
+let clampsGroup;
+
+{
+  // основание и корпус
+  box(11.4, .34, 3.5, MAT.darkSteel, 0, .17, MACHINE_Z, machine);
+  box(5.4, 2.55, 2.5, MAT.white, 2.9, 1.62, MACHINE_Z - .25, machine);       // узел впрыска
+  box(5.4, .28, 2.6, MAT.lightGrey, 2.9, 3.02, MACHINE_Z - .25, machine);
+  box(1.7, 2.9, 2.7, MAT.white, -.35, 1.79, MACHINE_Z, machine);            // привод смыкания
+  box(1.5, 2.9, 2.7, MAT.white, -4.35, 1.79, MACHINE_Z, machine);           // неподвижная стойка
+  textPlane('ZHAFIR', 2.5, .55, { w: 640, h: 140, bg: '#f2f4f6', fg: '#23303c',
+    font: 'bold 84px Arial', sub: 'PLASTICS MACHINERY' }, 3.1, 2.45, MACHINE_Z + 1.02, 0, machine);
+  // цилиндр впрыска + бункер
+  const barrel = cyl(.34, .34, 3.6, MAT.steel, 2.1, 2.02, MACHINE_Z, machine);
+  barrel.rotation.z = Math.PI / 2;
+  for (let i = 0; i < 5; i++) {
+    const ring = cyl(.4, .4, .16, MAT.darkSteel, .9 + i * .62, 2.02, MACHINE_Z, machine);
+    ring.rotation.z = Math.PI / 2;
+  }
+  const nozzle = cyl(.07, .2, .55, MAT.darkSteel, .05, 2.02, MACHINE_Z, machine);
+  nozzle.rotation.z = Math.PI / 2;
+  cyl(.42, .16, .75, MAT.lightGrey, 3.75, 3.55, MACHINE_Z, machine);        // бункер
+  cyl(.45, .45, .09, MAT.darkSteel, 3.75, 3.96, MACHINE_Z, machine);
+  // мотор и гидравлика сзади
+  box(1.6, 1.1, 1.4, MAT.blue, 4.6, .9, MACHINE_Z - .9, machine);
+  cyl(.5, .5, 1.7, MAT.steel, 1.4, .85, MACHINE_Z - 1.05, machine).rotation.z = Math.PI / 2;
+
+  // плиты и направляющие колонны
+  box(.48, 2.45, 2.25, MAT.steel, -3.42, 1.72, MACHINE_Z, machine);         // неподвижная плита
+  movingPlaten = new THREE.Group(); machine.add(movingPlaten);
+  box(.48, 2.45, 2.25, MAT.steel, 0, 1.72, MACHINE_Z, movingPlaten);        // подвижная плита
+  box(.5, 1.7, 1.7, MAT.darkSteel, .48, 1.72, MACHINE_Z, movingPlaten);
+  for (const dy of [-.92, .92]) for (const dz of [-.92, .92]) {
+    const bar = cyl(.075, .075, 3.1, MAT.steel, -1.95, 1.72 + dy, MACHINE_Z + dz, machine);
+    bar.rotation.z = Math.PI / 2;
+  }
+  // толкатель
+  const ejector = cyl(.06, .06, .8, MAT.darkSteel, -.95, 1.72, MACHINE_Z, machine);
+  ejector.rotation.z = Math.PI / 2;
+
+  // светофор состояния
+  cyl(.035, .035, .55, MAT.darkSteel, -.35, 3.5, MACHINE_Z + .9, machine);
+  statusLightMat = new THREE.MeshBasicMaterial({ color: 0x37d67a });
+  const beacon = cyl(.11, .13, .3, statusLightMat, -.35, 3.92, MACHINE_Z + .9, machine);
+  beacon.castShadow = false;
+
+  /* --- ограждение с прозрачной раздвижной дверью --- */
+  const fenceMat = new THREE.MeshStandardMaterial({ color: 0xf7b500, roughness: .5, metalness: .3 });
+  const rail = (w, h, d, x, y, z) => box(w, h, d, fenceMat, x, y, z, machine);
+  rail(4.6, .1, .1, -2.6, 2.98, MACHINE_Z + 1.62);                          // верхняя направляющая
+  rail(.1, 3.0, .1, -4.85, 1.5, MACHINE_Z + 1.62);
+  rail(.1, 3.0, .1, -.35, 1.5, MACHINE_Z + 1.62);
+  // неподвижная стеклянная секция слева
+  const fixedGlass = box(1.7, 2.7, .05, MAT.glass, -4.0, 1.55, MACHINE_Z + 1.62, machine);
+  fixedGlass.castShadow = false;
+  rail(1.8, .09, .09, -4.0, 2.92, MACHINE_Z + 1.62);
+  rail(1.8, .09, .09, -4.0, .18, MACHINE_Z + 1.62);
+  // раздвижная дверь (открывается влево)
+  guardDoor = new THREE.Group(); guardDoor.position.set(-1.72, 0, MACHINE_Z + 1.7);
+  machine.add(guardDoor);
+  const doorGlass = box(2.55, 2.7, .05, MAT.glass, 0, 1.55, 0, guardDoor);
+  doorGlass.castShadow = false;
+  box(2.65, .11, .1, fenceMat, 0, 2.94, 0, guardDoor);
+  box(2.65, .11, .1, fenceMat, 0, .16, 0, guardDoor);
+  box(.11, 2.85, .1, fenceMat, -1.3, 1.55, 0, guardDoor);
+  box(.11, 2.85, .1, fenceMat, 1.3, 1.55, 0, guardDoor);
+  box(.07, .85, .09, MAT.darkSteel, 1.08, 1.5, .1, guardDoor);             // ручка
+  textPlane('POZOR', 1.05, .34, { w: 420, h: 136, bg: '#f7c500', fg: '#191d21',
+    font: 'bold 76px Arial' }, -.45, 2.35, .045, 0, guardDoor);
+
+  /* --- панель управления Zhafir --- */
+  const panel = new THREE.Group(); panel.position.set(1.55, 0, MACHINE_Z + 2.05);
+  panel.rotation.y = -.28; scene.add(panel);
+  box(.16, 1.28, .16, MAT.darkSteel, 0, .64, 0, panel);
+  box(.62, .1, .5, MAT.darkSteel, 0, .05, 0, panel);
+  const consoleBox = box(1.06, .78, .13, MAT.black, 0, 1.58, 0, panel);
+  consoleBox.rotation.x = -.16;
+  const sc = document.createElement('canvas'); sc.width = 512; sc.height = 360;
+  screenCtx = sc.getContext('2d');
+  screenTex = new THREE.CanvasTexture(sc);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(.94, .66),
+    new THREE.MeshBasicMaterial({ map: screenTex }));
+  screen.position.set(0, 1.585, .075); screen.rotation.x = -.16; panel.add(screen);
+  const estop = cyl(.075, .09, .07, MAT.red, .42, 1.22, .06, panel);
+  estop.rotation.x = Math.PI / 2 - .16;
+  cyl(.1, .1, .03, MAT.yellow, .42, 1.22, .03, panel).rotation.x = Math.PI / 2 - .16;
+  const knob = cyl(.07, .07, .06, MAT.darkSteel, -.4, 1.22, .05, panel);
+  knob.rotation.x = Math.PI / 2 - .16;
+
+  /* --- коллектор воды и температор слева --- */
+  const manifold = new THREE.Group(); manifold.position.set(-5.55, 0, MACHINE_Z + 1.15);
+  scene.add(manifold);
+  box(.85, 1.5, .55, MAT.lightGrey, 0, .75, 0, manifold);
+  box(.7, .42, .05, MAT.black, 0, 1.22, .29, manifold);
+  textPlane('TEMP', .55, .2, { w: 320, h: 116, bg: '#10151a', fg: '#37d67a',
+    font: 'bold 62px monospace' }, 0, 1.22, .325, 0, manifold);
+  for (let i = 0; i < 4; i++) {
+    const v = new THREE.Group(); v.position.set(-.3 + i * .2, .72, .3); manifold.add(v);
+    cyl(.035, .035, .12, MAT.steel, 0, 0, .03, v).rotation.x = Math.PI / 2;
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(.075, .02, 8, 20),
+      i % 2 ? MAT.blue : MAT.red);
+    wheel.position.z = .11; wheel.castShadow = true; v.add(wheel);
+    valveWheels.push(wheel);
+  }
+  // шланги от коллектора к форме
+  hosesGroup = new THREE.Group(); scene.add(hosesGroup);
+  const hoseColors = [0xd7261e, 0x1c6fc4, 0xd7261e, 0x1c6fc4];
+  for (let i = 0; i < 4; i++) {
+    const from = new THREE.Vector3(-5.5 + i * .18, .62, MACHINE_Z + 1.35);
+    const to = new THREE.Vector3(MOLD_X - .55 + i * .34, .98, MACHINE_Z + .78);
+    const mid1 = from.clone().add(new THREE.Vector3(.5, -.35, .55));
+    const mid2 = to.clone().add(new THREE.Vector3(-.4, -.5, .8));
+    const curve = new THREE.CatmullRomCurve3([from, mid1, mid2, to]);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, .04, 8),
+      new THREE.MeshStandardMaterial({ color: hoseColors[i], roughness: .6 }));
+    tube.castShadow = true; hosesGroup.add(tube);
+  }
+
+  /* --- прижимы формы (4 шт.) --- */
+  clampsGroup = new THREE.Group(); scene.add(clampsGroup);
+  for (const [cx, cy] of [[-3.28, 2.52], [-3.28, .92], [-1.48, 2.52], [-1.48, .92]]) {
+    box(.34, .2, .24, MAT.darkSteel, cx, cy, MACHINE_Z + .92, clampsGroup);
+    const bolt = cyl(.045, .045, .3, MAT.steel, cx, cy, MACHINE_Z + 1.08, clampsGroup);
+    bolt.rotation.x = Math.PI / 2;
+  }
+
+  collide(-5.9, 5.9, MACHINE_Z - 1.85, MACHINE_Z + 1.85);   // машина
+  collide(1.05, 2.05, MACHINE_Z + 1.7, MACHINE_Z + 2.4);    // панель
+  collide(-6.05, -5.05, MACHINE_Z + .8, MACHINE_Z + 1.55);  // температор
+}
+const DOOR_CLOSED_X = -1.72, DOOR_OPEN_X = -4.05;
+const PLATEN_CLOSED_X = -1.34, PLATEN_OPEN_X = -0.52;
+movingPlaten.position.x = PLATEN_CLOSED_X;
+
+function drawScreen(title, lines, accent = '#37d67a') {
+  const g = screenCtx;
+  g.fillStyle = '#0d141b'; g.fillRect(0, 0, 512, 360);
+  g.fillStyle = '#16222d'; g.fillRect(0, 0, 512, 62);
+  g.fillStyle = '#ffffff'; g.font = 'bold 34px Arial'; g.textAlign = 'left';
+  g.fillText('ZHAFIR', 22, 42);
+  g.fillStyle = accent; g.beginPath(); g.arc(472, 32, 15, 0, 7); g.fill();
+  g.fillStyle = accent; g.font = 'bold 40px Arial'; g.fillText(title, 22, 122);
+  g.fillStyle = '#b9c9d6'; g.font = '29px Arial';
+  lines.forEach((l, i) => g.fillText(l, 22, 178 + i * 44));
+  g.fillStyle = '#22303d';
+  for (let i = 0; i < 4; i++) g.fillRect(22 + i * 122, 306, 108, 38);
+  g.fillStyle = '#8fa5b5'; g.font = '22px Arial'; g.textAlign = 'center';
+  ['Production', 'Mold', 'Robot', 'System'].forEach((t, i) => g.fillText(t, 76 + i * 122, 332));
+  screenTex.needsUpdate = true;
+}
+drawScreen('CYCLE RUNNING', ['Cycle time      18.4 s', 'Clamp force     1800 kN', 'Mold temp       42 °C']);
+
+/* ================================================================
+   ФОРМЫ: старая (синяя) в машине, новая (оранжевая) на подставке
+   ================================================================ */
+function makeMold(colorA, colorB) {
+  const grp = new THREE.Group();
+  const matA = new THREE.MeshStandardMaterial({ color: colorA, roughness: .4, metalness: .55 });
+  const matB = new THREE.MeshStandardMaterial({ color: colorB, roughness: .4, metalness: .55 });
+  const fixedHalf = new THREE.Group(); fixedHalf.position.x = -.29; grp.add(fixedHalf);
+  const movingHalf = new THREE.Group(); movingHalf.position.x = .29; grp.add(movingHalf);
+  box(.56, 1.5, 1.5, matA, 0, 0, 0, fixedHalf);
+  box(.56, 1.5, 1.5, matB, 0, 0, 0, movingHalf);
+  // полость и направляющие втулки на разъёме
+  box(.06, .85, .95, MAT.darkSteel, .3, 0, 0, fixedHalf);
+  box(.06, .85, .95, MAT.steel, -.3, 0, 0, movingHalf);
+  for (const dy of [-.58, .58]) for (const dz of [-.58, .58]) {
+    const pin = cyl(.05, .05, .22, MAT.steel, .36, dy, dz, fixedHalf);
+    pin.rotation.z = Math.PI / 2;
+  }
+  // рым-болт сверху для строповки
+  const eye = new THREE.Mesh(new THREE.TorusGeometry(.13, .035, 10, 22), MAT.darkSteel);
+  eye.position.set(0, .88, 0); eye.castShadow = true; grp.add(eye);
+  box(.16, .22, .16, MAT.darkSteel, 0, .72, 0, grp);
+  // штуцеры воды снизу спереди
+  for (let i = 0; i < 4; i++)
+    cyl(.04, .04, .18, MAT.steel, -.5 + i * .33, -.82, .55, grp);
+  grp.userData = { fixedHalf, movingHalf };
+  scene.add(grp);
+  return grp;
+}
+const oldMold = makeMold(0x2c5f8a, 0x3d7ab5);
+oldMold.position.set(MOLD_X, MOLD_Y, MACHINE_Z);
+const newMold = makeMold(0xb3540e, 0xe86a17);
+newMold.position.set(8.3, 1.62, 3.6);
+let currentMold = oldMold;
+const MOLD_CLOSED = .29, MOLD_OPEN = 1.12;
+
+// подставка под новую форму и паллета под старую
+{
+  box(1.7, .16, 1.7, MAT.darkSteel, 8.3, .8, 3.6);
+  for (const dx of [-.72, .72]) for (const dz of [-.72, .72])
+    box(.12, .8, .12, MAT.darkSteel, 8.3 + dx, .4, 3.6 + dz);
+  collide(7.35, 9.25, 2.65, 4.55);
+  // деревянная паллета слева
+  const wood = new THREE.MeshStandardMaterial({ color: 0xb08a57, roughness: .9 });
+  for (let i = 0; i < 5; i++) box(1.9, .05, .26, wood, -8.4, .17, 2.6 - .72 + i * .36);
+  for (const dx of [-.8, 0, .8]) box(.24, .13, 1.7, wood, -8.4 + dx, .07, 2.6);
+  collide(-9.45, -7.35, 1.55, 3.65);
+  textPlane('NOVÁ FORMA', 1.5, .4, { w: 640, h: 170, bg: '#e86a17', fg: '#ffffff',
+    font: 'bold 82px Arial' }, 8.3, .45, 4.52);
+  textPlane('STARÁ FORMA →', 1.7, .42, { w: 720, h: 178, bg: '#23303c', fg: '#ffffff',
+    font: 'bold 78px Arial' }, -8.4, .5, 3.72);
+}
+
+/* ================================================================
+   МОСТОВОЙ КРАН (жёлтый, под потолком) + стропы
+   ================================================================ */
+const crane = { x: 4.5, z: .5, hookY: 4.6, attached: null, attachOffset: .95 };
+let craneBridge, craneTrolley, craneCable, craneHook, straps, strapGeo;
+{
+  for (const x of [-10.5, 10.5]) {                                     // подкрановые пути
+    box(.34, .4, 20, MAT.darkSteel, x, 6.35, 1.5);
+    for (let z = -7; z <= 10; z += 3.4) box(.16, .8, .16, MAT.darkSteel, x, 6.85, z);
+  }
+  craneBridge = new THREE.Group(); scene.add(craneBridge);
+  box(21.6, .55, .6, MAT.yellow, 0, 5.95, 0, craneBridge);             // балка моста
+  box(21.6, .16, .95, MAT.yellow, 0, 6.3, 0, craneBridge);
+  box(.7, .7, 1.5, MAT.darkSteel, -10.5, 6.05, 0, craneBridge);
+  box(.7, .7, 1.5, MAT.darkSteel, 10.5, 6.05, 0, craneBridge);
+  textPlane('ŽERIAV 5 t', 3.4, .5, { w: 900, h: 132, bg: '#f7b500', fg: '#191d21',
+    font: 'bold 84px Arial' }, -5.5, 5.95, .32, 0, craneBridge);
+  craneTrolley = new THREE.Group(); craneBridge.add(craneTrolley);
+  box(1.05, .72, .95, MAT.darkSteel, 0, 5.5, 0, craneTrolley);         // тележка с лебёдкой
+  cyl(.26, .26, .7, MAT.steel, 0, 5.42, 0, craneTrolley).rotation.x = Math.PI / 2;
+  craneCable = cyl(.022, .022, 1, MAT.black, 0, 0, 0, craneTrolley, 8);
+  craneCable.castShadow = false;
+  craneHook = new THREE.Group(); craneTrolley.add(craneHook);
+  box(.3, .42, .18, MAT.yellow, 0, 0, 0, craneHook);
+  const hookCurve = new THREE.Mesh(new THREE.TorusGeometry(.14, .04, 8, 18, Math.PI * 1.45),
+    MAT.darkSteel);
+  hookCurve.position.y = -.34; hookCurve.rotation.z = Math.PI * .78;
+  hookCurve.castShadow = true; craneHook.add(hookCurve);
+  // стропы: две линии от крюка к рым-болту формы
+  strapGeo = new THREE.BufferGeometry();
+  strapGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
+  straps = new THREE.LineSegments(strapGeo,
+    new THREE.LineBasicMaterial({ color: 0x222222 }));
+  straps.visible = false; straps.frustumCulled = false; scene.add(straps);
+  // пульт крана на стойке у машины
+  box(.14, 1.35, .14, MAT.darkSteel, -6.35, .67, -1.5);
+  box(.34, .5, .14, MAT.yellow, -6.35, 1.5, -1.5);
+  cyl(.05, .05, .05, MAT.red, -6.35, 1.62, -1.41).rotation.x = Math.PI / 2;
+  cyl(.04, .04, .05, MAT.green, -6.35, 1.44, -1.41).rotation.x = Math.PI / 2;
+  collide(-6.55, -6.15, -1.7, -1.3);
+}
+function updateCrane() {
+  craneBridge.position.z = crane.z;
+  craneTrolley.position.x = crane.x;
+  const topY = 5.15, len = Math.max(.2, topY - crane.hookY);
+  craneCable.scale.y = len;
+  craneCable.position.y = topY - len / 2;
+  craneHook.position.y = crane.hookY;
+  if (crane.attached) {
+    crane.attached.position.set(crane.x, crane.hookY - crane.attachOffset, crane.z);
+  }
+  if (straps.visible && crane.attached) {
+    const p = strapGeo.attributes.position.array;
+    const m = crane.attached.position;
+    // крюк -> рым-болт, крюк -> верхние углы формы
+    p[0] = crane.x; p[1] = crane.hookY - .3; p[2] = crane.z;
+    p[3] = m.x; p[4] = m.y + .95; p[5] = m.z;
+    p[6] = crane.x; p[7] = crane.hookY - .3; p[8] = crane.z;
+    p[9] = m.x; p[10] = m.y + .78; p[11] = m.z + .62;
+    strapGeo.attributes.position.needsUpdate = true;
+  }
+}
+updateCrane();
+
+/* ================================================================
+   РОБОТ на верхней балке (Wittmann-стиль) + конвейер + деталь
+   ================================================================ */
+const robot = { x: 3.6, gripY: 3.55 };
+let robotCarriage, robotArm, robotGripper, part;
+const CONVEYOR_X = 6.45;
+{
+  box(12.6, .34, .5, MAT.white, .9, 4.42, MACHINE_Z);                  // балка робота
+  box(12.6, .1, .62, MAT.blue, .9, 4.2, MACHINE_Z);
+  textPlane('WITTMANN', 2.6, .34, { w: 760, h: 100, bg: '#1c6fc4', fg: '#ffffff',
+    font: 'bold 66px Arial' }, 2.6, 4.42, MACHINE_Z + .27);
+  for (const x of [-5.2, 7.0]) box(.24, 4.42, .24, MAT.darkSteel, x, 2.21, MACHINE_Z - .55);
+  robotCarriage = new THREE.Group(); scene.add(robotCarriage);
+  box(.85, .62, .8, MAT.white, 0, 4.05, MACHINE_Z, robotCarriage);
+  box(.5, .3, .5, MAT.blue, 0, 3.62, MACHINE_Z, robotCarriage);
+  robotArm = box(.2, 1, .2, MAT.steel, 0, 0, MACHINE_Z, robotCarriage);
+  robotGripper = new THREE.Group(); robotCarriage.add(robotGripper);
+  box(.62, .12, .4, MAT.darkSteel, 0, 0, MACHINE_Z, robotGripper);
+  for (const dx of [-.24, .24]) {
+    box(.07, .3, .07, MAT.darkSteel, dx, -.2, MACHINE_Z - .12, robotGripper);
+    box(.07, .3, .07, MAT.darkSteel, dx, -.2, MACHINE_Z + .12, robotGripper);
+    const cup = cyl(.075, .095, .07, MAT.black, dx, -.38, MACHINE_Z, robotGripper);
+    cup.castShadow = false;
+  }
+  // деталь: автомобильная накладка (изогнутая планка)
+  part = new THREE.Group();
+  const partMat = new THREE.MeshStandardMaterial({ color: 0xd8dde1, roughness: .35, metalness: .1 });
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .34, 24, 1, true,
+    Math.PI * 1.18, Math.PI * .64), partMat);
+  shell.material.side = THREE.DoubleSide;
+  shell.rotation.z = Math.PI / 2; shell.castShadow = true; part.add(shell);
+  for (let i = -1; i <= 1; i++) box(.05, .05, .3, partMat, i * .22, -.16, 0, part);
+  part.visible = false; scene.add(part);
+
+  /* конвейер справа от машины, лента едет в +Z */
+  const conv = new THREE.Group(); conv.position.set(CONVEYOR_X, 0, -1.4); scene.add(conv);
+  box(1.05, .14, 6.4, MAT.darkSteel, 0, .88, 0, conv);
+  const beltCanvas = document.createElement('canvas');
+  beltCanvas.width = 128; beltCanvas.height = 128;
+  const bg2 = beltCanvas.getContext('2d');
+  bg2.fillStyle = '#23272c'; bg2.fillRect(0, 0, 128, 128);
+  bg2.fillStyle = '#31373e'; bg2.fillRect(0, 0, 128, 16);
+  const beltTex = new THREE.CanvasTexture(beltCanvas);
+  beltTex.wrapS = beltTex.wrapT = THREE.RepeatWrapping; beltTex.repeat.set(1, 9);
+  const belt = new THREE.Mesh(new THREE.PlaneGeometry(.92, 6.3),
+    new THREE.MeshStandardMaterial({ map: beltTex, roughness: .9 }));
+  belt.rotation.x = -Math.PI / 2; belt.position.y = .96; belt.receiveShadow = true;
+  conv.add(belt); conv.userData.beltTex = beltTex;
+  for (const dx of [-.52, .52]) box(.07, .2, 6.4, MAT.steel, dx, 1.02, 0, conv);
+  for (const dz of [-2.9, 0, 2.9]) for (const dx of [-.45, .45])
+    box(.09, .88, .09, MAT.darkSteel, dx, .44, dz, conv);
+  box(.7, .55, .5, MAT.blue, 0, .45, -3.05, conv);                     // привод
+  window.__beltTex = beltTex;
+  collide(CONVEYOR_X - .65, CONVEYOR_X + .65, -4.7, 1.9);
+}
+function updateRobot() {
+  robotCarriage.position.x = robot.x;
+  const topY = 3.55, len = Math.max(.15, topY - robot.gripY);
+  robotArm.scale.y = len;
+  robotArm.position.y = topY - len / 2;
+  robotGripper.position.y = robot.gripY;
+}
+updateRobot();
+
+/* ================================================================
+   ЯЩИКИ, ТЕЛЕЖКИ, СТЕЛЛАЖ, СТОЛ (как на фото)
+   ================================================================ */
+function crate(colorMat, w = 1.05, h = .42, d = .72) {
+  const g = new THREE.Group();
+  box(w, h, d, colorMat, 0, h / 2, 0, g);
+  box(w + .05, .07, d + .05, colorMat, 0, h - .02, 0, g);              // бортик
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(w + .01, h, d + .01)),
+    new THREE.LineBasicMaterial({ color: 0x14181c, transparent: true, opacity: .35 }));
+  edges.position.y = h / 2; g.add(edges);
+  box(.34, .16, .015, MAT.white, 0, h / 2, d / 2 + .008, g);           // этикетка
+  return g;
+}
+function crateStack(x, z, mats, ry = 0, onDolly = true) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+  let y = 0;
+  if (onDolly) {
+    box(1.14, .07, .8, MAT.darkSteel, 0, .17, 0, g);
+    for (const dx of [-.48, .48]) for (const dz of [-.3, .3]) {
+      const wheel = cyl(.09, .09, .06, MAT.black, dx, .09, dz, g);
+      wheel.rotation.z = Math.PI / 2;
+    }
+    y = .21;
+  }
+  mats.forEach((m, i) => {
+    const c = crate(m);
+    c.position.y = y + i * .43;
+    c.rotation.y = (i % 2 ? .03 : -.025);
+    g.add(c);
+  });
+  const r = .78;
+  collide(x - r, x + r, z - r, z + r);
+  return g;
+}
+crateStack(-6.3, .6, [MAT.crateGrey, MAT.crateGrey, MAT.blue]);
+crateStack(-6.2, -1.9, [MAT.blue, MAT.crateBlack, MAT.blue, MAT.blue]);
+crateStack(4.9, 1.4, [MAT.blue, MAT.blue, MAT.crateBlack, MAT.crateGrey, MAT.crateGrey]);
+crateStack(5.0, 3.1, [MAT.crateGrey, MAT.crateGrey]);
+crateStack(-3.4, 2.6, [MAT.crateGrey, MAT.crateGrey], .12);
+crateStack(9.8, -.6, [MAT.blue, MAT.crateBlack, MAT.blue, MAT.crateGrey], -.08);
+crateStack(-10.6, -3.4, [MAT.blue, MAT.blue, MAT.crateBlack]);
+crateStack(11.6, 3.4, [MAT.crateGrey, MAT.blue, MAT.crateGrey]);
+crateStack(-11.8, 5.6, [MAT.crateBlack, MAT.crateGrey], .2);
+crateStack(3.2, -7.2, [MAT.blue, MAT.blue], 0, false);
+crateStack(-8.8, -6.9, [MAT.crateGrey, MAT.crateBlack, MAT.crateGrey], 0, false);
+
+{ // стеллаж слева
+  const shelf = new THREE.Group(); shelf.position.set(-12.6, 0, .8); shelf.rotation.y = Math.PI / 2;
+  scene.add(shelf);
+  for (const dx of [-1.7, 1.7]) box(.12, 2.6, .85, MAT.steel, dx, 1.3, 0, shelf);
+  for (let i = 0; i < 4; i++) box(3.55, .07, .85, MAT.lightGrey, 0, .35 + i * .68, 0, shelf);
+  const mats = [MAT.blue, MAT.crateGrey, MAT.crateBlack];
+  for (let lvl = 0; lvl < 3; lvl++) for (let i = 0; i < 3; i++) {
+    const c = crate(mats[(lvl + i) % 3], .95, .4, .66);
+    c.position.set(-1.15 + i * 1.15, .39 + lvl * .68, 0); shelf.add(c);
+  }
+  collide(-13.15, -12.05, -.95, 2.55);
+  // рабочий стол с инструментом у машины
+  const table = new THREE.Group(); table.position.set(-.6, 0, .4); scene.add(table);
+  box(1.9, .08, .85, MAT.lightGrey, 0, .92, 0, table);
+  for (const dx of [-.85, .85]) for (const dz of [-.34, .34])
+    box(.08, .92, .08, MAT.darkSteel, dx, .46, dz, table);
+  box(.55, .24, .34, MAT.red, -.45, 1.08, 0, table);                   // ящик с инструментом
+  cyl(.05, .05, .5, MAT.steel, .35, 1.0, .1, table).rotation.z = Math.PI / 2;
+  box(.4, .06, .3, MAT.white, .62, .99, -.15, table);                  // технологическая карта
+  collide(-1.65, .45, -.1, .9);
+  // бочка с гранулятом и октабин
+  cyl(.42, .42, 1.05, MAT.blue, 7.6, .53, -6.6);
+  cyl(.44, .44, .07, MAT.darkSteel, 7.6, 1.09, -6.6);
+  collide(7.1, 8.1, -7.1, -6.1);
+  const oct = cyl(.62, .62, 1.15, MAT.crateGrey, -7.3, .58, -6.7, scene, 8);
+  oct.rotation.y = .4;
+  collide(-8.0, -6.6, -7.4, -6.0);
+}
+
+/* ---------------- маркер цели ---------------- */
+const marker = new THREE.Group(); scene.add(marker);
+const markerRing = new THREE.Mesh(new THREE.RingGeometry(.42, .55, 40),
+  new THREE.MeshBasicMaterial({ color: 0xffc400, transparent: true, opacity: .9,
+    side: THREE.DoubleSide }));
+markerRing.rotation.x = -Math.PI / 2; markerRing.position.y = .03; marker.add(markerRing);
+const markerGem = new THREE.Mesh(new THREE.OctahedronGeometry(.21),
+  new THREE.MeshBasicMaterial({ color: 0xffc400 }));
+marker.add(markerGem);
+const markerLight = new THREE.PointLight(0xffc400, 14, 5.5, 1.8);
+marker.add(markerLight);
+
+/* ================================================================
+   АНИМАЦИИ (tween) и ЖУРНАЛ
+   ================================================================ */
+const tweens = [];
+const easeInOut = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+function tween(dur, fn) {
+  return new Promise(resolve => {
+    tweens.push({ t: 0, dur, fn, resolve });
+  });
+}
+const wait = s => tween(s, () => {});
+function tweenValue(from, to, dur, apply) {
+  return tween(dur, k => apply(from + (to - from) * easeInOut(k)));
+}
+function moveCrane(x, z, hookY, dur = 2.2) {
+  const fx = crane.x, fz = crane.z, fy = crane.hookY;
+  return tween(dur, k => {
+    const e = easeInOut(k);
+    crane.x = fx + (x - fx) * e;
+    crane.z = fz + (z - fz) * e;
+    crane.hookY = fy + (hookY - fy) * e;
+    updateCrane();
+  });
+}
+function moveRobot(x, gripY, dur = 1.4) {
+  const fx = robot.x, fy = robot.gripY;
+  return tween(dur, k => {
+    const e = easeInOut(k);
+    robot.x = fx + (x - fx) * e;
+    robot.gripY = fy + (gripY - fy) * e;
+    updateRobot();
+  });
+}
+function setMoldOpen(open01) {           // 0 = сомкнута, 1 = разомкнута
+  const mh = currentMold.userData.movingHalf;
+  mh.position.x = MOLD_CLOSED + (MOLD_OPEN - MOLD_CLOSED) * open01;
+  movingPlaten.position.x = PLATEN_CLOSED_X +
+    (PLATEN_OPEN_X - PLATEN_CLOSED_X) * open01;
+}
+const moldOpen01 = () =>
+  (currentMold.userData.movingHalf.position.x - MOLD_CLOSED) / (MOLD_OPEN - MOLD_CLOSED);
+
+const journalList = document.getElementById('journal-list');
+const startTime = performance.now();
+function journal(text, cls = '') {
+  const li = document.createElement('li');
+  const sec = Math.floor((performance.now() - startTime) / 1000);
+  const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+  const ss = String(sec % 60).padStart(2, '0');
+  li.innerHTML = `<b>${mm}:${ss}</b> ${text}`;
+  if (cls) li.className = cls;
+  journalList.prepend(li);
+  while (journalList.children.length > 9) journalList.lastChild.remove();
+}
+const statusChip = document.getElementById('status-chip');
+const statusText = document.getElementById('status-text');
+function setStatus(text, mode, lightColor) {
+  statusText.textContent = text;
+  statusChip.className = mode === 'run' ? '' : mode;
+  statusChip.id = 'status-chip';
+  statusLightMat.color.setHex(lightColor);
+}
+
+/* ================================================================
+   СЦЕНАРИЙ «СМЕНА ФОРМЫ»
+   ================================================================ */
+let initialCycle = true;        // машина крутит цикл до остановки
+let production = false;         // финальный цикл после смены формы
+let busy = false;               // идёт анимация шага
+let stepIndex = 0;
+let partOnBelt = null;          // деталь, едущая по конвейеру
+
+async function productionLoop() {
+  while (production) {
+    // смыкание + впрыск + охлаждение
+    await tweenValue(moldOpen01(), 0, 1.15, setMoldOpen);
+    drawScreen('INJECTION', ['Injection  850 bar', 'Hold        65 bar', 'Cooling     18 s']);
+    await wait(1.5);
+    // размыкание, деталь остаётся на подвижной половине
+    await tweenValue(0, 1, 1.15, setMoldOpen);
+    partOnBelt = null;
+    part.visible = true;
+    part.position.set(MOLD_X + .95, MOLD_Y, MACHINE_Z);
+    part.rotation.set(0, 0, 0);
+    drawScreen('MOLD OPEN', ['Robot: pick part', 'Cycle time  18.4 s', 'Parts OK    ✓']);
+    // робот забирает деталь
+    await moveRobot(MOLD_X + .95, 3.55, 1.0);
+    await moveRobot(MOLD_X + .95, 2.12, .85);
+    journal('Робот снял деталь из формы');
+    const grabY = part.position.y;
+    await tween(.85, k => {
+      const e = easeInOut(k);
+      robot.gripY = 2.12 + (3.55 - 2.12) * e; updateRobot();
+      part.position.y = grabY + (3.16 - grabY) * e;
+    });
+    await tween(1.5, k => {
+      const e = easeInOut(k);
+      robot.x = (MOLD_X + .95) + (CONVEYOR_X - MOLD_X - .95) * e; updateRobot();
+      part.position.x = robot.x;
+    });
+    await moveRobot(CONVEYOR_X, 1.62, .7);
+    part.position.y = 1.14;
+    journal('Деталь на конвейере', 'ok');
+    partOnBelt = part;
+    await moveRobot(CONVEYOR_X, 3.55, .7);
+    await moveRobot(3.6, 3.55, 1.1);
+    await wait(.35);
+  }
+}
+
+const steps = [
+  {
+    title: 'Остановить цикл',
+    hint: 'Подойди к панели Zhafir справа от машины и нажми E',
+    actionLabel: 'Остановить цикл',
+    target: new THREE.Vector3(1.55, 1.6, MACHINE_Z + 2.9),
+    async run() {
+      initialCycle = false;
+      setStatus('Машина: остановлена, наладка', 'setup', 0xffc400);
+      drawScreen('CYCLE STOPPED', ['Drive OFF', 'Mold opening…', 'Setup mode'], '#ffc400');
+      await tweenValue(moldOpen01(), 1, 1.6, setMoldOpen);
+      drawScreen('SETUP MODE', ['Mold OPEN', 'Guard unlock OK', 'Change mold'], '#ffc400');
+      journal('Цикл остановлен, форма разомкнута', 'ok');
+    }
+  },
+  {
+    title: 'Открыть ограждение',
+    hint: 'Подойди к жёлтой двери ограждения и сдвинь её',
+    actionLabel: 'Открыть ограждение',
+    target: new THREE.Vector3(-1.7, 1.6, MACHINE_Z + 2.55),
+    async run() {
+      await tweenValue(DOOR_CLOSED_X, DOOR_OPEN_X, 1.5, v => guardDoor.position.x = v);
+      journal('Ограждение открыто, блокировка снята');
+    }
+  },
+  {
+    title: 'Отключить воду и температор',
+    hint: 'Коллектор слева от машины: закрой вентили, сними шланги',
+    actionLabel: 'Отключить воду',
+    target: new THREE.Vector3(-5.55, 1.2, MACHINE_Z + 2.35),
+    async run() {
+      for (const w of valveWheels)
+        tweenValue(0, Math.PI * 4, 1.1, v => w.rotation.z = v);
+      await wait(1.15);
+      hosesGroup.visible = false;
+      journal('Вода перекрыта, шланги сняты, температор OFF');
+    }
+  },
+  {
+    title: 'Снять прижимы формы',
+    hint: 'Четыре прижима на плитах — открути болты',
+    actionLabel: 'Снять прижимы',
+    target: new THREE.Vector3(MOLD_X, 1.7, MACHINE_Z + 2.5),
+    async run() {
+      await tween(1.3, k => {
+        const e = easeInOut(k);
+        clampsGroup.position.set(0, -.55 * e, 1.15 * e);
+        clampsGroup.rotation.x = .5 * e;
+      });
+      clampsGroup.visible = false;
+      journal('Прижимы сняты и убраны на стол');
+    }
+  },
+  {
+    title: 'Подвести кран и застропить форму',
+    hint: 'Пульт крана на стойке слева: мост над формой, крюк вниз',
+    actionLabel: 'Кран к форме',
+    target: new THREE.Vector3(-6.35, 1.5, -0.55),
+    async run() {
+      journal('Кран едет к машине…');
+      // сомкнуть половины, чтобы форма ушла одним блоком
+      await tweenValue(moldOpen01(), 0, 1.2, setMoldOpen);
+      await moveCrane(MOLD_X, MACHINE_Z, 4.9, 2.6);
+      await moveCrane(MOLD_X, MACHINE_Z, MOLD_Y + .95, 1.7);
+      crane.attached = oldMold;
+      crane.attachOffset = .95;
+      straps.visible = true;
+      updateCrane();
+      journal('Форма застроплена за рым-болт', 'ok');
+    }
+  },
+  {
+    title: 'Вывезти старую форму',
+    hint: 'Тот же пульт: поднять форму и увезти на паллету слева',
+    actionLabel: 'Вывезти старую форму',
+    target: new THREE.Vector3(-6.35, 1.5, -0.55),
+    async run() {
+      journal('Поднимаю форму… осторожно, груз над головой запрещён!', 'warn');
+      await moveCrane(MOLD_X, MACHINE_Z, 5.05, 2.0);          // вверх, выше ограждения
+      await moveCrane(-8.4, MACHINE_Z, 5.05, 2.4);            // мост влево
+      await moveCrane(-8.4, 2.6, 5.05, 2.4);                  // к паллете
+      await moveCrane(-8.4, 2.6, 1.92, 2.0);                  // опустить на паллету
+      crane.attached = null; straps.visible = false;
+      await moveCrane(-8.4, 2.6, 4.9, 1.4);
+      journal('Старая форма на паллете', 'ok');
+    }
+  },
+  {
+    title: 'Завезти новую форму',
+    hint: 'Пульт крана: оранжевая форма справа — в машину, по центровке',
+    actionLabel: 'Завезти новую форму',
+    target: new THREE.Vector3(-6.35, 1.5, -0.55),
+    async run() {
+      journal('Кран за новой формой…');
+      await moveCrane(8.3, 3.6, 4.9, 3.0);
+      await moveCrane(8.3, 3.6, 1.62 + .95, 1.7);
+      crane.attached = newMold;
+      crane.attachOffset = .95;
+      straps.visible = true; updateCrane();
+      await moveCrane(8.3, 3.6, 5.05, 1.9);
+      await moveCrane(MOLD_X, 3.6, 5.05, 3.2);
+      await moveCrane(MOLD_X, MACHINE_Z, 5.05, 2.4);
+      await moveCrane(MOLD_X, MACHINE_Z, MOLD_Y + .95, 2.0);  // точная посадка
+      crane.attached = null; straps.visible = false;
+      currentMold = newMold;
+      setMoldOpen(0);
+      await moveCrane(4.5, .5, 4.9, 2.4);                     // кран в парковку
+      journal('Новая форма установлена по центрирующему кольцу', 'ok');
+    }
+  },
+  {
+    title: 'Закрепить прижимы',
+    hint: 'Поставь четыре прижима и затяни болты крест-накрест',
+    actionLabel: 'Закрепить прижимы',
+    target: new THREE.Vector3(MOLD_X, 1.7, MACHINE_Z + 2.5),
+    async run() {
+      clampsGroup.visible = true;
+      await tween(1.4, k => {
+        const e = easeInOut(k);
+        clampsGroup.position.set(0, -.55 * (1 - e), 1.15 * (1 - e));
+        clampsGroup.rotation.x = .5 * (1 - e);
+      });
+      clampsGroup.position.set(0, 0, 0); clampsGroup.rotation.x = 0;
+      journal('Прижимы затянуты, момент проверен');
+    }
+  },
+  {
+    title: 'Подключить воду и температор',
+    hint: 'Шланги на штуцеры, вентили открыть, температор на 42 °C',
+    actionLabel: 'Подключить воду',
+    target: new THREE.Vector3(-5.55, 1.2, MACHINE_Z + 2.35),
+    async run() {
+      hosesGroup.visible = true;
+      for (const w of valveWheels)
+        tweenValue(Math.PI * 4, 0, 1.1, v => w.rotation.z = v);
+      await wait(1.2);
+      journal('Охлаждение подключено, протечек нет', 'ok');
+    }
+  },
+  {
+    title: 'Закрыть ограждение',
+    hint: 'Сдвинь дверь до щелчка блокировки',
+    actionLabel: 'Закрыть ограждение',
+    target: new THREE.Vector3(-1.7, 1.6, MACHINE_Z + 2.55),
+    async run() {
+      await tweenValue(DOOR_OPEN_X, DOOR_CLOSED_X, 1.5, v => guardDoor.position.x = v);
+      journal('Ограждение закрыто, interlock OK');
+    }
+  },
+  {
+    title: 'Запустить цикл',
+    hint: 'Панель Zhafir: загрузи датасет новой формы и жми START',
+    actionLabel: 'START CYCLE',
+    target: new THREE.Vector3(1.55, 1.6, MACHINE_Z + 2.9),
+    async run() {
+      drawScreen('DATASET LOADED', ['Mold: NOVÁ FORMA', 'Clamp 1800 kN', 'Robot program OK']);
+      await wait(1.1);
+      production = true;
+      setStatus('Машина: производство', 'run', 0x37d67a);
+      journal('Цикл запущен на новой форме!', 'ok');
+      productionLoop();
+      document.getElementById('done-banner').classList.add('show');
+      setTimeout(() =>
+        document.getElementById('done-banner').classList.remove('show'), 6500);
+    }
+  },
+];
+
+const taskStepEl = document.getElementById('task-step');
+const taskTitleEl = document.getElementById('task-title');
+const taskHintEl = document.getElementById('task-hint');
+const progressFill = document.getElementById('progress-fill');
+const promptEl = document.getElementById('prompt');
+const promptText = document.getElementById('prompt-text');
+const actionBtn = document.getElementById('action-btn');
+
+function refreshTaskUI() {
+  if (stepIndex >= steps.length) {
+    taskStepEl.textContent = 'Смена формы · готово';
+    taskTitleEl.textContent = 'Производство идёт 🎉';
+    taskHintEl.textContent = 'Робот снимает детали на конвейер. Можно бегать и смотреть.';
+    progressFill.style.width = '100%';
+    marker.visible = false;
+    return;
+  }
+  const s = steps[stepIndex];
+  taskStepEl.textContent = `Смена формы · шаг ${stepIndex + 1} из ${steps.length}`;
+  taskTitleEl.textContent = s.title;
+  taskHintEl.textContent = s.hint;
+  progressFill.style.width = `${(stepIndex / steps.length) * 100}%`;
+  marker.position.set(s.target.x, 0, s.target.z);
+  markerGem.position.y = s.target.y + .85;
+  markerLight.position.y = s.target.y + .6;
+  marker.visible = true;
+}
+async function doStep() {
+  if (busy || stepIndex >= steps.length) return;
+  busy = true;
+  promptEl.style.display = 'none';
+  actionBtn.disabled = true;
+  const s = steps[stepIndex];
+  journal(`▶ ${s.title}`);
+  try { await s.run(); } catch (err) { console.error(err); }
+  stepIndex++;
+  busy = false;
+  refreshTaskUI();
+}
+function nearTarget() {
+  if (stepIndex >= steps.length) return false;
+  const t = steps[stepIndex].target;
+  const dx = player.pos.x - t.x, dz = player.pos.z - t.z;
+  return dx * dx + dz * dz < 2.35 * 2.35;
+}
+refreshTaskUI();
+journal('Смена началась. Задание: смена формы');
+journal('Машина крутит цикл на старой форме');
+
+/* ================================================================
+   УПРАВЛЕНИЕ: WASD + мышь (pointer lock), Shift — бег,
+   мобильный джойстик + свайп-обзор + кнопка действия
+   ================================================================ */
+const keys = {};
+let started = false;
+const overlay = document.getElementById('overlay');
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+if (isTouch) document.body.classList.add('touch');
+
+document.getElementById('start-btn').addEventListener('click', () => {
+  overlay.style.display = 'none';
+  started = true;
+  if (!isTouch) renderer.domElement.requestPointerLock?.();
+});
+renderer.domElement.addEventListener('click', () => {
+  if (started && !isTouch && document.pointerLockElement !== renderer.domElement)
+    renderer.domElement.requestPointerLock?.();
+});
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  player.yaw -= e.movementX * .0021;
+  player.pitch -= e.movementY * .0021;
+  player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch));
+});
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyE' && started && nearTarget()) doStep();
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e => keys[e.code] = false);
+actionBtn.addEventListener('click', () => { if (nearTarget()) doStep(); });
+
+/* виртуальный джойстик */
+const joy = { x: 0, y: 0, id: null };
+const joystickEl = document.getElementById('joystick');
+const knobEl = document.getElementById('joystick-knob');
+joystickEl.addEventListener('pointerdown', e => {
+  joy.id = e.pointerId;
+  joystickEl.setPointerCapture(e.pointerId);
+  joyMove(e);
+});
+joystickEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) joyMove(e); });
+const joyEnd = e => {
+  if (e.pointerId !== joy.id) return;
+  joy.id = null; joy.x = joy.y = 0;
+  knobEl.style.transform = 'translate(0,0)';
+};
+joystickEl.addEventListener('pointerup', joyEnd);
+joystickEl.addEventListener('pointercancel', joyEnd);
+function joyMove(e) {
+  const r = joystickEl.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2);
+  let dy = e.clientY - (r.top + r.height / 2);
+  const len = Math.hypot(dx, dy), max = r.width / 2 - 8;
+  if (len > max) { dx *= max / len; dy *= max / len; }
+  knobEl.style.transform = `translate(${dx}px,${dy}px)`;
+  joy.x = dx / max; joy.y = dy / max;
+}
+/* свайп-обзор по правой половине экрана */
+let lookTouch = null;
+renderer.domElement.addEventListener('touchstart', e => {
+  for (const t of e.changedTouches)
+    if (t.clientX > innerWidth * .38 && !lookTouch)
+      lookTouch = { id: t.identifier, x: t.clientX, y: t.clientY };
+}, { passive: true });
+renderer.domElement.addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (lookTouch && t.identifier === lookTouch.id) {
+      player.yaw -= (t.clientX - lookTouch.x) * .0045;
+      player.pitch -= (t.clientY - lookTouch.y) * .0045;
+      player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch));
+      lookTouch.x = t.clientX; lookTouch.y = t.clientY;
+    }
+  }
+}, { passive: true });
+const lookEnd = e => {
+  for (const t of e.changedTouches)
+    if (lookTouch && t.identifier === lookTouch.id) lookTouch = null;
+};
+renderer.domElement.addEventListener('touchend', lookEnd);
+renderer.domElement.addEventListener('touchcancel', lookEnd);
+
+/* движение + коллизии AABB (скольжение по осям) */
+function movePlayer(dt) {
+  let fwd = 0, strafe = 0;
+  if (keys.KeyW || keys.ArrowUp) fwd += 1;
+  if (keys.KeyS || keys.ArrowDown) fwd -= 1;
+  if (keys.KeyD || keys.ArrowRight) strafe += 1;
+  if (keys.KeyA || keys.ArrowLeft) strafe -= 1;
+  fwd += -joy.y; strafe += joy.x;
+  const len = Math.hypot(fwd, strafe);
+  if (len < .01) return;
+  fwd /= Math.max(1, len); strafe /= Math.max(1, len);
+  const run = keys.ShiftLeft || keys.ShiftRight || len > .92;
+  const speed = run ? 7.4 : 4.1;
+  const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+  const vx = (-sin * fwd + cos * strafe) * speed;
+  const vz = (-cos * fwd - sin * strafe) * speed;
+  const R = .36;
+  const tryMove = (nx, nz) => {
+    for (const c of colliders)
+      if (nx > c.minX - R && nx < c.maxX + R && nz > c.minZ - R && nz < c.maxZ + R)
+        return false;
+    return true;
+  };
+  const nx = player.pos.x + vx * dt;
+  const nz = player.pos.z + vz * dt;
+  if (tryMove(nx, player.pos.z)) player.pos.x = nx;
+  if (tryMove(player.pos.x, nz)) player.pos.z = nz;
+  player.pos.x = Math.max(-HALL.x + .6, Math.min(HALL.x - .6, player.pos.x));
+  player.pos.z = Math.max(HALL.zBack + .7, Math.min(HALL.zFront - .6, player.pos.z));
+  player.bob += dt * (run ? 11 : 8);
+}
+
+/* ================================================================
+   ГЛАВНЫЙ ЦИКЛ
+   ================================================================ */
+const clock = new THREE.Clock();
+let elapsed = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), .05);
+  elapsed += dt;
+
+  // tween-ы
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const tw = tweens[i];
+    tw.t += dt;
+    const k = Math.min(1, tw.t / tw.dur);
+    tw.fn(k);
+    if (k >= 1) { tweens.splice(i, 1); tw.resolve(); }
+  }
+
+  // начальный цикл машины до остановки
+  if (initialCycle) {
+    const phase = (elapsed % 4.6) / 4.6;
+    const open01 = phase < .3 ? 1 - easeInOut(phase / .3)
+      : phase < .62 ? 0
+      : easeInOut((phase - .62) / .38);
+    setMoldOpen(open01);
+  }
+
+  // деталь едет по конвейеру
+  if (partOnBelt) {
+    partOnBelt.position.z += dt * 1.15;
+    window.__beltTex.offset.y -= dt * .43;
+    if (partOnBelt.position.z > 1.55) {
+      partOnBelt.visible = false;
+      partOnBelt = null;
+      journal('Деталь уехала в ящик годных', 'ok');
+    }
+  }
+
+  // маркер цели: пульс и вращение
+  if (marker.visible) {
+    const s = 1 + Math.sin(elapsed * 4.2) * .16;
+    markerRing.scale.set(s, s, 1);
+    markerGem.rotation.y += dt * 2.4;
+    markerGem.position.y = steps[stepIndex].target.y + .85 +
+      Math.sin(elapsed * 3) * .13;
+  }
+
+  // подсказка действия
+  const canAct = started && !busy && nearTarget();
+  if (canAct) {
+    promptText.textContent = steps[stepIndex].actionLabel;
+    promptEl.style.display = isTouch ? 'none' : 'block';
+    actionBtn.disabled = false;
+    actionBtn.textContent = steps[stepIndex].actionLabel;
+  } else {
+    promptEl.style.display = 'none';
+    actionBtn.disabled = true;
+    if (!busy) actionBtn.textContent = 'Действие';
+  }
+
+  if (started) movePlayer(dt);
+  camera.position.set(player.pos.x,
+    EYE + Math.sin(player.bob) * .035, player.pos.z);
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = player.yaw;
+  camera.rotation.x = player.pitch;
+
+  renderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
