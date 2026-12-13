@@ -182,6 +182,9 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;   // мягкий кинематографичный свет
+renderer.toneMappingExposure = 1.12;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -227,7 +230,7 @@ function goHallView() {
   camera.updateProjectionMatrix();
 }
 
-scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x3a4148, 0.95));
+scene.add(new THREE.HemisphereLight(0xe6f0f8, 0x434a50, 1.05));
 const sun = new THREE.DirectionalLight(0xffffff, 1.9);
 sun.position.set(18, 26, 24);
 sun.castShadow = true;
@@ -235,15 +238,16 @@ sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -38; sun.shadow.camera.right = 38;
 sun.shadow.camera.top = 38; sun.shadow.camera.bottom = -38;
 sun.shadow.camera.far = 90; sun.shadow.bias = -0.0004;
+sun.shadow.radius = 6;                                // мягкие края теней
 scene.add(sun);
 const fill = new THREE.PointLight(0xbfd4e6, 260, 40, 1.9);
 fill.position.set(-6, 6.4, 4); scene.add(fill);
 
 /* ---------------- helpers ---------------- */
 const MAT = {
-  white:  new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: .45, metalness: .12 }),
+  white:  new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: .38, metalness: .18 }),
   lightGrey: new THREE.MeshStandardMaterial({ color: 0xc9d1d8, roughness: .6, metalness: .25 }),
-  steel:  new THREE.MeshStandardMaterial({ color: 0x8d99a4, roughness: .35, metalness: .8 }),
+  steel:  new THREE.MeshStandardMaterial({ color: 0x9aa6b1, roughness: .26, metalness: .92 }),
   darkSteel: new THREE.MeshStandardMaterial({ color: 0x454e57, roughness: .5, metalness: .7 }),
   yellow: new THREE.MeshStandardMaterial({ color: 0xf7b500, roughness: .5, metalness: .25 }),
   blue:   new THREE.MeshStandardMaterial({ color: 0x1c6fc4, roughness: .65 }),
@@ -288,6 +292,7 @@ const colliders = [];
 const peopleIdle = [];   // коллеги: дыхание, повороты головы, жесты
 const abbJoints = [];    // робот ABB: лёгкий поворот тумбы
 const hallBlink = [];    // маячки ячеек большого цеха: мигание в animate
+const walkers = [];      // коллеги, ходящие по проходам туда-обратно
 function collide(minX, maxX, minZ, maxZ) { colliders.push({ minX, maxX, minZ, maxZ }); }
 
 /* ================================================================
@@ -298,17 +303,35 @@ const HALL = { x: 64, zBack: -14, zFront: 56, h: 9.2 };   // зал на 35 ли
   const floorCanvas = document.createElement('canvas');
   floorCanvas.width = floorCanvas.height = 512;
   const g = floorCanvas.getContext('2d');
-  g.fillStyle = '#b7bcc0'; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 9000; i++) {
-    g.fillStyle = `rgba(${90 + Math.random() * 60},${95 + Math.random() * 60},${100 + Math.random() * 60},.16)`;
+  g.fillStyle = '#b4b9bd'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 46; i++) {                        // большие потёртости и пятна
+    const x = Math.random() * 512, y = Math.random() * 512, r = 30 + Math.random() * 120;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    const dark = Math.random() < .62;
+    gr.addColorStop(0, dark ? 'rgba(74,80,86,.20)' : 'rgba(226,231,234,.20)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  for (let i = 0; i < 14000; i++) {                     // зерно бетона
+    g.fillStyle = `rgba(${88 + Math.random() * 64},${93 + Math.random() * 64},${98 + Math.random() * 64},.17)`;
     g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
   }
-  g.strokeStyle = 'rgba(70,76,82,.55)'; g.lineWidth = 3;
+  g.strokeStyle = 'rgba(52,56,60,.20)'; g.lineWidth = 7; // следы шин погрузчиков
+  for (let i = 0; i < 5; i++) {
+    g.beginPath();
+    g.arc(Math.random() * 512, Math.random() * 512, 90 + Math.random() * 190,
+      Math.random() * 3, Math.random() * 3 + 1.1);
+    g.stroke();
+  }
+  g.strokeStyle = 'rgba(66,72,78,.6)'; g.lineWidth = 3;  // деформационные швы плит
   g.strokeRect(0, 0, 512, 512);
+  g.beginPath(); g.moveTo(256, 0); g.lineTo(256, 512);
+  g.moveTo(0, 256); g.lineTo(512, 256); g.stroke();
   const floorTex = new THREE.CanvasTexture(floorCanvas);
   floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(42, 24);
+  floorTex.anisotropy = 8; floorTex.colorSpace = THREE.SRGBColorSpace;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALL.x * 2, HALL.zFront - HALL.zBack),
-    new THREE.MeshStandardMaterial({ map: floorTex, roughness: .55, metalness: .05 }));
+    new THREE.MeshStandardMaterial({ map: floorTex, roughness: .42, metalness: .08 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0, (HALL.zFront + HALL.zBack) / 2);
   floor.receiveShadow = true; scene.add(floor);
@@ -1421,13 +1444,15 @@ const fanBlades = [];
       crate:   { L: [[-.37, .2, .04], [-.16, .05, -.03]], R: [[.34, .16, -.12], [.36, -.02, -.2]] },
       down:    { L: [[-.3, .2, .02], [-.27, -.02, -.05]], R: [[.3, .2, .02], [.27, -.02, -.05]] },
       inspect: { L: [[-.34, .18, -.18], [-.14, .28, -.44]], R: [[.34, .18, -.18], [.14, .24, -.44]] },
+      walk:    { L: [[-.32, .16, .1], [-.28, -.04, -.16]],  R: [[.32, .16, -.14], [.28, -.04, .12]] },
+      push:    { L: [[-.3, .22, -.2], [-.18, .1, -.46]],   R: [[.3, .22, -.2], [.18, .1, -.46]] },
     };
     const pose = poses[opts.pose ?? 'down'];
     const armL = arm(-1, pose.L[0], pose.L[1]);
     const armR = arm(1, pose.R[0], pose.R[1]);
 
     collide(x - .34, x + .34, z - .34, z + .34);
-    peopleIdle.push({ g, torso, head, ponytail, armR, baseY: 0,
+    peopleIdle.push({ g, torso, head, ponytail, armR, armL, baseY: 0,
       phase: Math.random() * Math.PI * 2, look: opts.look ?? 'scan',
       reach: opts.pose === 'reach' });
     return g;
@@ -1776,6 +1801,45 @@ const fanBlades = [];
     hallBlink.push({ mat: beaconMats[col], phase: col % 7 });
   }
 
+  /* --- общие материалы/текстуры детализации упрощённых ячеек --- */
+  const capGlossMat = new THREE.MeshPhysicalMaterial({ color: 0x0b0d10, roughness: .1,
+    metalness: .05, clearcoat: 1, clearcoatRoughness: .08 });   // глянцевые крышки зеркал
+  const filmMat = new THREE.MeshPhysicalMaterial({ color: 0xdfe9ee, roughness: .15,
+    transparent: true, opacity: .32 });                          // стретч-плёнка на паллетах
+  const signMat = (draw, w = 512, h = 256) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map: t });
+  };
+  const pozorMat = signMat((q, w, h) => {
+    q.fillStyle = '#f7c500'; q.fillRect(0, 0, w, h);
+    q.strokeStyle = '#191d21'; q.lineWidth = 14; q.strokeRect(8, 8, w - 16, h - 16);
+    q.fillStyle = '#191d21'; q.textAlign = 'center';
+    q.font = 'bold 92px Arial'; q.fillText('⚠ POZOR', w / 2, 118);
+    q.font = 'bold 44px Arial'; q.fillText('HORÚCI POVRCH', w / 2, 196);
+  });
+  const exitMat = signMat((q, w, h) => {
+    q.fillStyle = '#0d7a3f'; q.fillRect(0, 0, w, h);
+    q.fillStyle = '#ffffff'; q.textAlign = 'center';
+    q.font = 'bold 110px Arial'; q.fillText('EXIT →', w / 2, h / 2 + 40);
+  });
+  const labelMat = signMat((q, w, h) => {
+    q.fillStyle = '#f6f7f7'; q.fillRect(0, 0, w, h);
+    q.fillStyle = '#191d21'; q.font = 'bold 54px Arial'; q.textAlign = 'left';
+    q.fillText('OMB Scull Cap', 26, 72);
+    q.font = '40px Arial'; q.fillText('10101-004L-01', 26, 132);
+    for (let i = 0; i < 26; i++)                                  // штрихкод
+      q.fillRect(26 + i * 15, 162, (i * 7) % 3 + 3, 62);
+  });
+  const temperMat = signMat((q, w, h) => {
+    q.fillStyle = '#20262d'; q.fillRect(0, 0, w, h);
+    q.fillStyle = '#37d67a'; q.font = 'bold 120px monospace'; q.textAlign = 'center';
+    q.fillText('82.4°', w / 2, 140);
+    q.fillStyle = '#9fb4c4'; q.font = '44px Arial';
+    q.fillText('TEMPEROVANIE', w / 2, 216);
+  });
+
   /* упрощённая ячейка: локальные координаты как у D10 (лис справа,
      клетка с лентой слева, табличка со стороны прохода +Z).
      dir=+1 — проход южнее ряда, dir=-1 — проход севернее (зеркало). */
@@ -1790,9 +1854,9 @@ const fanBlades = [];
       const [x, z] = W(lx, lz);
       addInst('b' + mat.uuid, unitBox, mat, x, y, z, w, h, d, 0, RY(0), 0, shadow);
     };
-    const ic = (mat, r, h, lx, y, lz, rx = 0) => {
+    const ic = (mat, r, h, lx, y, lz, rx = 0, rz = 0) => {
       const [x, z] = W(lx, lz);
-      addInst('c' + mat.uuid, unitCyl, mat, x, y, z, r * 2, h, r * 2, rx, RY(0));
+      addInst('c' + mat.uuid, unitCyl, mat, x, y, z, r * 2, h, r * 2, rx, RY(0), dir * rz);
     };
     const ip = (key, mat, w, h, lx, y, lz, ry = 0, rx = 0) => {
       const [x, z] = W(lx, lz);
@@ -1837,7 +1901,7 @@ const fanBlades = [];
     ib(MAT.darkSteel, .1, .88, .85, .4, .44, -1.77);
     for (let i = 0; i < 5; i++) {
       const [x, z] = W(-4.3 + i * 1.05, -1.77 + (i % 2 ? .24 : -.24));
-      addInst('caps', capGeo, cm(0x0c0e11, .25, .1), x, .98, z,
+      addInst('caps', capGeo, capGlossMat, x, .98, z,
         1.35, .8, .95, 0, RY(i % 2 ? .5 : -.4));
     }
     colLocal(-5.0, .7, -2.35, -1.2);
@@ -1871,6 +1935,39 @@ const fanBlades = [];
     face.scale.set(.86, 1.1, 1); face.position.set(fx, 2.85, fz);
     face.rotation.y = RY(0); scene.add(face);
     colLocal(-6.17, -5.73, 1.48, 1.92);
+    /* --- детализация: загрузчик, сушилка, температор, кабели, мелочи --- */
+    ic(MAT.steel, .3, .55, 3.3, 3.95, -6.9);                       // конус загрузчика на бункере
+    ib(MAT.darkSteel, .42, .3, .42, 3.3, 4.35, -6.9);              // вакуумный загрузчик
+    ic(cm(0x2b6cb0, .6, .1), .07, 2.6, 4.35, 2.9, -7.6, .5, .55); // шланг подачи гранулята
+    ib(cm(0xd8dde1, .5, .3), .85, 1.5, .7, 5.35, .75, -6.6, true); // сушилка материала
+    ic(MAT.steel, .26, .8, 5.35, 1.9, -6.6);                       // бункер сушилки
+    ic(cm(0x2b6cb0, .6, .1), .06, 2.2, 4.5, 2.6, -6.75, 0, 1.05);  // шланг сушилка -> бункер
+    ip('temper', temperMat, .5, .25, 5.35, 1.05, -6.24);           // дисплей сушилки
+    ib(cm(0x3a6ea8, .5, .3), .8, 1.35, .65, 5.4, .68, -3.4, true); // температор у формы
+    ip('temper', temperMat, .56, .28, 5.4, 1.02, -3.06);           // его экран
+    ic(cm(0xd7261e, .55, .1), .045, 1.7, 4.55, .85, -2.9, .9, .8); // красный шланг воды
+    ic(cm(0x1c6fc4, .55, .1), .045, 1.7, 4.55, .7, -3.25, .9, .8); // синий шланг воды
+    ic(MAT.black, .035, 1.6, 4.92, .85, -1.3);                     // кабель панели вниз
+    ib(MAT.black, .5, .07, 3.2, 4.92, .035, -2.9);                 // кабельный трап на полу
+    ic(cm(0xd7261e, .45, .3), .09, .52, -1.35, .26, 1.15);         // огнетушитель у калитки
+    ic(MAT.black, .03, .16, -1.35, .6, 1.15);
+    ip('pozor', pozorMat, .95, .48, -3.4, 2.15, .79);              // знак POZOR на клетке
+    ip('exit', exitMat, .8, .4, .72, 2.9, .79);                    // знак EXIT над калиткой
+    ic(cm(0x2e7d4f, .7, .1), .3, .85, -5.35, .43, 1.6);            // мусорный бак
+    ic(MAT.darkSteel, .32, .06, -5.35, .89, 1.6);
+    /* паллета с ящиками в плёнке и этикеткой у прохода */
+    ib(cm(0xb08a57, .9, 0), 1.25, .13, 1.05, -2.6, .07, 2.4);
+    ib(crateMats[crateA], 1.1, 1.05, .82, -2.6, .66, 2.4);
+    addInst('film', unitBox, filmMat, ...W(-2.6, 2.4).flatMap((v, i) => i ? [.68, v] : [v]),
+      1.18, 1.12, .9, 0, RY(0));
+    ip('boxlabel', labelMat, .62, .31, -2.6, .78, 2.83);
+    ip('boxlabel', labelMat, .62, .31, -3.4, .85, -2.65);          // этикетка на ящике в клетке
+    /* литники на полу у конца ленты */
+    for (let i = 0; i < 14; i++) {
+      const [x, z] = W(-4.9 + ((i * 37 + lis * 13) % 10) / 10, -.55 - ((i * 53) % 10) / 22);
+      addInst('sprue', unitCyl, cm(0x14171a, .5, .1), x, .03, z,
+        .035, .3, .035, Math.PI / 2, (i * 47 + lis) % 3, 0);
+    }
     /* зелёный контур ячейки */
     const [gx, gz] = W(-.2, -3.8);
     addInst('contour', unitPlane, contourMat, gx, .013, gz, 11.6, 9.7, 1, -Math.PI / 2, RY(0));
@@ -1929,6 +2026,22 @@ const fanBlades = [];
       q.moveTo(bx + 95, 105); q.lineTo(bx + 40, 128); q.lineTo(bx + 95, 150); q.fill();
       q.strokeStyle = '#9aa4ac'; q.strokeRect(bx, 165, 190, 105);
       q.strokeRect(bx, 292, 190, 120); q.strokeRect(bx, 462, 190, 120);
+      // графики: столбцы OEE, линия NOK, тепловая карта смен
+      for (let b = 0; b < 6; b++) {
+        const bh = 24 + ((b * 37 + i * 53) % 62);
+        q.fillStyle = bh > 62 ? '#37d67a' : bh > 42 ? '#f7c500' : '#d7261e';
+        q.fillRect(bx + 14 + b * 29, 262 - bh, 20, bh);
+      }
+      q.strokeStyle = '#1c6fc4'; q.lineWidth = 3; q.beginPath();
+      for (let b = 0; b < 7; b++) {
+        const px = bx + 14 + b * 27, py = 322 + ((b * 41 + i * 29) % 58);
+        b ? q.lineTo(px, py) : q.moveTo(px, py);
+      }
+      q.stroke(); q.lineWidth = 1;
+      for (let r2 = 0; r2 < 4; r2++) for (let c2 = 0; c2 < 6; c2++) {
+        q.fillStyle = ['#37d67a', '#f7c500', '#f28c13', '#d7261e'][(r2 * 6 + c2 + i) % 4];
+        q.fillRect(bx + 12 + c2 * 29, 474 + r2 * 26, 24, 20);
+      }
     });
     q.fillStyle = '#14181c'; q.font = 'bold 52px Arial'; q.fillText('TPM', 450, 448);
     const board = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 2.14),
@@ -2138,6 +2251,209 @@ const fanBlades = [];
         collide(x - .34, x + .34, az + dz - .34, az + dz + .34);
       }
     }
+  }
+
+  /* ================================================================
+     ДЕТАЛИЗАЦИЯ ЗАЛА: световые пятна, воздуховоды и лотки над
+     проходами, окна, люди по рядам и ходящие по проходам,
+     техника, паллеты в плёнке, огнетушители, пятна масла.
+     Всё массовое — инстансами с общими материалами.
+     ================================================================ */
+  {
+    const inst = (geo, mat, list, shadow = false) => {
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      const d = new THREE.Object3D();
+      list.forEach((t, i) => {
+        d.position.set(t[0], t[1], t[2]);
+        d.scale.set(t[3], t[4], t[5]);
+        d.rotation.set(t[7] || 0, t[6] || 0, t[8] || 0);
+        d.updateMatrix(); im.setMatrixAt(i, d.matrix);
+      });
+      im.castShadow = shadow; im.receiveShadow = true;
+      im.instanceMatrix.needsUpdate = true; scene.add(im); return im;
+    };
+    const ductM = cm(0xaeb6bc, .42, .68), trayM = cm(0x2b6cb0, .55, .4);
+    const glowM = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
+
+    /* световые пятна от high-bay на полу проходов и рядов */
+    const poolTex = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const q = c.getContext('2d');
+      const gr = q.createRadialGradient(128, 128, 8, 128, 128, 128);
+      gr.addColorStop(0, 'rgba(255,244,214,.85)');
+      gr.addColorStop(.55, 'rgba(255,244,214,.28)');
+      gr.addColorStop(1, 'rgba(255,244,214,0)');
+      q.fillStyle = gr; q.fillRect(0, 0, 256, 256);
+      return new THREE.CanvasTexture(c);
+    })();
+    const pools = [];
+    for (const az of [7, 38]) for (let x = -56; x <= 56; x += 14)
+      pools.push([x, .02, az, 11, 8, 1, 0, -Math.PI / 2]);
+    for (const rz of [-4.5, 18, 28.5, 47.5]) for (let x = -49; x <= 49; x += 14)
+      pools.push([x, .018, rz, 9, 7, 1, 0, -Math.PI / 2]);
+    const poolMesh = inst(unitPlane, new THREE.MeshBasicMaterial({ map: poolTex,
+      transparent: true, opacity: .2, blending: THREE.AdditiveBlending,
+      depthWrite: false }), pools);
+    poolMesh.receiveShadow = false;
+
+    /* LED-линейки рядами над проходами */
+    const ledHouse = [], ledGlow = [], ledRods = [];
+    for (const az of [7, 38]) for (let x = -56; x <= 56; x += 14) {
+      ledHouse.push([x, 7.55, az, 3.6, .09, .34]);
+      ledGlow.push([x, 7.49, az, 3.45, .035, .24]);
+      ledRods.push([x - 1.5, 8.35, az, .045, 1.6, .045], [x + 1.5, 8.35, az, .045, 1.6, .045]);
+    }
+    inst(unitBox, MAT.white, ledHouse);
+    inst(unitBox, glowM, ledGlow);
+    inst(unitCyl, MAT.darkSteel, ledRods);
+
+    /* воздуховоды, трубы и кабельные лотки вдоль обоих проходов */
+    const ductRibs = [];
+    for (const az of [7, 38]) {
+      b3(126, .72, .95, ductM, 0, 7.75, az - 4.7);
+      b3(126, .5, .6, ductM, 0, 8.15, az + 4.7);
+      for (let x = -62; x <= 62; x += 6.2) ductRibs.push([x, 7.75, az - 4.7, .1, .8, 1.02]);
+      for (const [dy, r, m] of [[0, .15, MAT.darkSteel], [-.3, .1, MAT.steel], [-.52, .08, trayM]]) {
+        const pipe = c3(r, 126, m, 0, 7.05 + dy, az + 4.55);
+        pipe.rotation.z = Math.PI / 2;
+      }
+      b3(126, .06, .55, trayM, 0, 6.55, az - 4.55);              // кабельный лоток
+      b3(126, .2, .05, trayM, 0, 6.65, az - 4.3);
+      b3(126, .2, .05, trayM, 0, 6.65, az - 4.8);
+      for (const [dz, m] of [[-.12, MAT.black], [0, cm(0xd7261e, .6, .1)], [.12, cm(0xf7c500, .6, .1)]])
+        b3(126, .05, .07, m, 0, 6.62, az - 4.55 + dz);           // кабели в лотке
+    }
+    inst(unitBox, MAT.steel, ductRibs);
+
+    /* окна на торцевых стенах и окошки ворот дока */
+    const winM = new THREE.MeshBasicMaterial({ color: 0xcfe4f2 });
+    const wins = [], winFrames = [];
+    for (let z = -8; z <= 52; z += 8) {
+      wins.push([-HALL.x + .2, 6.9, z, 3.6, 1.5, 1, Math.PI / 2]);
+      wins.push([HALL.x - .2, 6.9, z, 3.6, 1.5, 1, -Math.PI / 2]);
+      winFrames.push([-HALL.x + .16, 6.9, z, .08, 1.66, 3.76]);
+      winFrames.push([HALL.x - .16, 6.9, z, .08, 1.66, 3.76]);
+    }
+    for (const gz of [7, 38]) for (const dz of [-1.35, 0, 1.35])
+      wins.push([HALL.x - .42, 3.65, gz + dz, .95, .5, 1, -Math.PI / 2]);
+    inst(unitPlane, winM, wins);
+    inst(unitBox, MAT.darkSteel, winFrames);
+
+    /* огнетушители и баки у колонн проходов */
+    const exts = [], extTops = [], bins = [];
+    for (const az of [7, 38]) for (let x = -56; x <= 56; x += 16) {
+      exts.push([x + .55, .28, az - 3.4, .2, .56, .2]);
+      extTops.push([x + .55, .63, az - 3.4, .07, .16, .07]);
+      if ((x / 16) % 2 === 0) bins.push([x - .7, .44, az + 3.4, .62, .88, .62]);
+    }
+    inst(unitCyl, cm(0xd7261e, .45, .3), exts);
+    inst(unitCyl, MAT.black, extTops);
+    inst(unitCyl, cm(0x2e7d4f, .7, .1), bins);
+
+    /* масляные пятна у машин и паллеты в плёнке между ячейками */
+    const stains = [];
+    for (const rz of [-4.4, 17.1, 28.25, 47.75])
+      for (let x = -46; x <= 46; x += 11.5)
+        stains.push([x + 3.3, .015, rz, 2.6 + (x % 3), 1.7, 1, 0, -Math.PI / 2]);
+    const stainMesh = inst(new THREE.CircleGeometry(.5, 20),
+      new THREE.MeshBasicMaterial({ color: 0x22262a, transparent: true, opacity: .3,
+        depthWrite: false }), stains);
+    stainMesh.receiveShadow = false;
+    for (const [x, z] of [[-40.25, 3.9], [-17.25, 3.9], [5.75, 3.9], [28.75, 3.9],
+                          [-40.25, 41.15], [-5.75, 41.15], [17.25, 41.15], [40.25, 41.15],
+                          [-51.75, 34.9], [51.75, 10.1]]) {
+      b3(1.25, .13, 1.05, cm(0xb08a57, .9, 0), x, .07, z);
+      b3(1.1, 1.15, .85, crateMats.grey, x, .71, z).castShadow = true;
+      const film = b3(1.18, 1.22, .93, filmMat, x, .73, z);
+      film.castShadow = false;
+      const lab = new THREE.Mesh(unitPlane, labelMat);
+      lab.scale.set(.62, .31, 1); lab.position.set(x, .85, z + (z < 21 ? .48 : -.48));
+      lab.rotation.y = z < 21 ? 0 : Math.PI; scene.add(lab);
+      collide(x - .68, x + .68, z - .58, z + .58);
+    }
+
+    /* цепи и траверсы четырёх кранов над проходами */
+    const chains = [], slings = [];
+    for (const [cx, az] of [[-28, 7], [28, 7], [-28, 38], [28, 38]]) {
+      for (const dx of [-.2, .2]) chains.push([cx + dx, 5.05, az, .05, 2.4, .05]);
+      b3(.16, .14, 2.6, MAT.yellow, cx, 3.82, az);               // траверса
+      for (const dz of [-1.15, 1.15]) {
+        slings.push([cx, 3.45, az + dz / 2, .04, .95, .04, 0, dz > 0 ? .62 : -.62]);
+        const hook = new THREE.Mesh(new THREE.TorusGeometry(.11, .032, 8, 16, Math.PI * 1.45),
+          MAT.darkSteel);
+        hook.position.set(cx, 3.02, az + dz); hook.rotation.z = Math.PI * .78; scene.add(hook);
+      }
+    }
+    inst(unitCyl, MAT.darkSteel, chains);
+    inst(unitCyl, cm(0xd7261e, .55, .2), slings);
+
+    /* Yale: паллета с ящиками в плёнке на вилах + маячок */
+    {
+      const pal = new THREE.Group(); pal.position.set(-53.74, 0, 38.96);
+      pal.rotation.y = -.5; scene.add(pal);
+      b3(1.25, .13, 1.05, cm(0xb08a57, .9, 0), 0, .16, 0, pal);
+      b3(1.1, 1.05, .85, crateMats.blue, 0, .75, 0, pal).castShadow = true;
+      b3(1.18, 1.12, .93, filmMat, 0, .77, 0, pal).castShadow = false;
+      const lab = new THREE.Mesh(unitPlane, labelMat);
+      lab.scale.set(.62, .31, 1); lab.position.set(0, .88, .48); pal.add(lab);
+      c3(.07, .14, cm(0xf28c13, .4, .2), -55.9, 2.72, 37.6);     // оранжевый маячок Yale
+    }
+    /* Combilift: направляющие, зеркала, маячок, предупреждающие полосы */
+    {
+      c3(.07, .14, cm(0xf28c13, .4, .2), 56, 2.35, 38.55);
+      for (const dx of [-.62, .62]) {
+        b3(.08, 1.5, .08, MAT.black, 56 + dx, 1.15, 37.05);
+        b3(.2, .28, .05, MAT.black, 56 + dx * 1.25, 1.95, 37.35);
+      }
+      for (const dz of [-.95, .95]) {
+        const stripe = new THREE.Mesh(unitPlane, pozorMat);
+        stripe.scale.set(1.1, .28, 1); stripe.position.set(56, .32, 38 + dz);
+        stripe.rotation.y = dz > 0 ? 0 : Math.PI; scene.add(stripe);
+      }
+    }
+
+    /* --- больше коллег у лент по всем рядам --- */
+    const crew = [
+      // [x, z, ry, рост, кожа, волосы, опции]
+      [-48, -.7, .08, 1.8, 0xe8b48f, 0x2c2018, { pose: 'hips', look: 'scan' }],
+      [-25, -.75, -.1, 1.7, 0xd99e72, 0x241a12, { ponytail: true, pose: 'reach', look: 'panel' }],
+      [21, -.7, .12, 1.84, 0xc98a5e, 0x3a3a3a, { pose: 'crossed', look: 'side', beard: true }],
+      [32.5, -.75, -.06, 1.76, 0xe0aa7e, 0x8a8a8a, { pose: 'down', look: 'machine', grey: true }],
+      [-32.5, 13.45, Math.PI - .1, 1.78, 0xeac39e, 0x4a3520, { shorts: true, pose: 'crate', look: 'machine' }],
+      [-9.5, 13.5, Math.PI + .12, 1.69, 0xd99e72, 0x1c1410, { ponytail: true, pose: 'reach', look: 'panel', shoe: 0x7a2e3a }],
+      [13.5, 13.45, Math.PI, 1.82, 0xe8b48f, 0x2c2018, { pose: 'hips', look: 'scan' }],
+      [36.5, 13.5, Math.PI - .14, 1.74, 0xc98a5e, 0x3a3a3a, { pose: 'down', look: 'side', bald: true, beard: true }],
+      [-25, 31.85, .1, 1.79, 0xe0aa7e, 0x3a2a1a, { pose: 'reach', look: 'panel' }],
+      [-2, 31.9, -.08, 1.71, 0xd99e72, 0x241a12, { ponytail: true, pose: 'hips', look: 'scan' }],
+      [21, 31.85, .06, 1.85, 0xeac39e, 0xb3a284, { shorts: true, pose: 'crate', look: 'machine' }],
+      [-32.5, 44.15, Math.PI + .1, 1.77, 0xe8b48f, 0x4a3520, { pose: 'down', look: 'machine' }],
+      [-2, 44.2, Math.PI - .12, 1.68, 0xd99e72, 0x1c1410, { ponytail: true, pose: 'reach', look: 'panel' }],
+      [32.5, 44.15, Math.PI, 1.81, 0xc98a5e, 0x8a8a8a, { pose: 'crossed', look: 'side', grey: true, bald: true }],
+    ];
+    for (const [x, z, ry, h, skin, hair, opts] of crew) colleague(x, z, ry, h, skin, hair, opts);
+
+    /* --- ходящие по проходам (один тянет рохлю с ящиком) --- */
+    function walker(x, z, dir, speed, skin, hair, opts = {}, withJack = false) {
+      const g = colleague(x, z, dir > 0 ? -Math.PI / 2 : Math.PI / 2,
+        opts.h ?? 1.78, skin, hair, { ...opts, pose: 'walk', look: 'scan' });
+      colliders.pop();                                           // ходячий не оставляет коллайдер
+      const entry = peopleIdle[peopleIdle.length - 1];
+      let jack = null;
+      if (withJack) {
+        jack = new THREE.Group(); scene.add(jack);
+        for (const dz of [-.27, .27]) b3(1.25, .06, .15, MAT.red, 0, .09, dz, jack);
+        b3(.34, .34, .5, MAT.red, -.62, .28, 0, jack);
+        const handle = c3(.035, 1.15, MAT.darkSteel, -.95, .85, 0, jack);
+        handle.rotation.z = -.55;
+        b3(1.05, .13, .95, cm(0xb08a57, .9, 0), .1, .19, 0, jack);
+        b3(.95, .8, .8, crateMats.black, .1, .66, 0, jack).castShadow = true;
+      }
+      walkers.push({ g, entry, jack, z, dir, speed, phase: Math.random() * 9 });
+    }
+    walker(-40, 5.85, 1, 1.3, 0xe8b48f, 0x2c2018, {});
+    walker(30, 8.15, -1, 1.15, 0xd99e72, 0x241a12, { ponytail: true, h: 1.69 });
+    walker(-18, 36.85, 1, 1.05, 0xc98a5e, 0x3a3a3a, { beard: true }, true);
+    walker(44, 39.15, -1, 1.35, 0xeac39e, 0x4a3520, { shorts: true, h: 1.83 });
   }
 
 }
@@ -2684,6 +3000,23 @@ function animate() {
       p.armR.rotation.z = Math.sin(t * 1.15) * .05;
     }
     if (p.ponytail) p.ponytail.rotation.x = Math.sin(t * 1.35 + .6) * .07;
+  }
+
+  // коллеги ходят по проходам туда-обратно, размахивая руками
+  for (const w of walkers) {
+    w.g.position.x += w.dir * w.speed * dt;
+    if (w.g.position.x > 52) w.dir = -1;
+    if (w.g.position.x < -52) w.dir = 1;
+    w.g.rotation.y = w.dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+    const step = elapsed * 5.4 + w.phase;
+    w.g.position.y = Math.abs(Math.sin(step)) * .045;
+    w.g.rotation.z = Math.sin(step) * .035;
+    w.entry.armR.rotation.x = Math.sin(step) * .5;
+    w.entry.armL.rotation.x = -Math.sin(step) * .5;
+    if (w.jack) {                                                // рохля тянется следом
+      w.jack.position.set(w.g.position.x - w.dir * 1.75, 0, w.z);
+      w.jack.rotation.y = w.dir > 0 ? Math.PI : 0;
+    }
   }
 
   // маркер цели: пульс и вращение
