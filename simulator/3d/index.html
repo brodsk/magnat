@@ -48,6 +48,11 @@
     border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 700; }
   #photo-btn:hover { background: rgba(60,48,8,.9); }
   body.touch #photo-btn { bottom: 150px; }
+  #operator-btn { position: absolute; right: 14px; bottom: 62px; pointer-events: auto; cursor: pointer;
+    background: rgba(13,18,23,.82); border: 1px solid rgba(55,214,122,.7); color: #7fe8a8;
+    border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 700; }
+  #operator-btn:hover { background: rgba(10,50,28,.9); }
+  body.touch #operator-btn { bottom: 198px; }
 
   #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px;
     border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
@@ -126,7 +131,7 @@
   <div id="prompt"><span class="key">E</span><span id="prompt-text"></span></div>
   <div id="controls-hint">
     <b>W A S D</b> — идти · <b>Shift</b> — бежать<br>
-    <b>Мышь</b> — обзор · <b>E</b> — действие · <b>F</b> — вид как на фото · <b>Esc</b> — отпустить мышь
+    <b>Мышь</b> — обзор · <b>E</b> — действие · <b>F</b> — вид как на фото · <b>G</b> — вид оператора · <b>Esc</b> — отпустить мышь
   </div>
   <div id="done-banner">
     <h2>✅ Смена формы завершена</h2>
@@ -135,6 +140,7 @@
   <div id="joystick"><div id="joystick-knob"></div></div>
   <button id="action-btn" disabled>Действие</button>
   <button id="photo-btn" title="Клавиша F">📷 Вид как на фото</button>
+  <button id="operator-btn" title="Клавиша G">🖥 Вид оператора</button>
 </div>
 
 <div id="overlay">
@@ -148,6 +154,7 @@
     <div class="keys">
       <span><b>WASD</b> движение</span><span><b>Shift</b> бег</span>
       <span><b>Мышь</b> обзор</span><span><b>E</b> действие</span>
+      <span><b>F</b> вид как на фото</span><span><b>G</b> вид оператора</span>
       <span>📱 джойстик + свайп</span>
     </div>
     <button id="start-btn">▶ Войти в цех</button>
@@ -190,6 +197,17 @@ function goPhotoView() {
   camera.updateProjectionMatrix();
 }
 goPhotoView();   // первый кадр — как на фото
+/* Вид оператора со стороны конвейера (второе фото Сергея): камера за восточным
+   концом зелёной ленты, взгляд вдоль ленты на запад — таблички Ľavá/Pravá strana,
+   монитор Dell с MAGNA ANDON слева вдали, принтер Zebra справа. */
+const OPERATOR_VIEW = { x: 5.25, z: -0.3, yaw: Math.PI / 2, pitch: -0.3, height: 2.0 };
+function goOperatorView() {
+  player.pos.set(OPERATOR_VIEW.x, EYE, OPERATOR_VIEW.z);
+  player.yaw = OPERATOR_VIEW.yaw; player.pitch = OPERATOR_VIEW.pitch;
+  player.eyeH = OPERATOR_VIEW.height; player.bob = 0;
+  camera.fov = innerWidth < innerHeight ? 72 : 62;
+  camera.updateProjectionMatrix();
+}
 
 scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x3a4148, 0.95));
 const sun = new THREE.DirectionalLight(0xffffff, 1.9);
@@ -947,33 +965,58 @@ const fanBlades = [];
   box(.14, 1.5, .14, MAT.darkSteel, 0, .75, 0, mon);
   box(.7, .08, .55, MAT.darkSteel, 0, .04, 0, mon);
   box(1.25, .78, .07, MAT.black, 0, 1.72, 0, mon);
-  const mc = document.createElement('canvas'); mc.width = 512; mc.height = 320;
+  /* экран Dell: интерфейс MAGNA ANDON как на фото оператора */
+  const mc = document.createElement('canvas'); mc.width = 640; mc.height = 384;
   const mg = mc.getContext('2d');
-  mg.fillStyle = '#eef2f5'; mg.fillRect(0, 0, 512, 320);
-  mg.fillStyle = '#20262d'; mg.fillRect(0, 0, 512, 46);
-  mg.fillStyle = '#fff'; mg.font = 'bold 26px Arial'; mg.textAlign = 'left';
-  mg.fillText('MAGNA · VÝROBA', 16, 32);
-  mg.fillStyle = '#39434c'; mg.font = '22px Arial';
-  mg.fillText('Lis Zhafir · forma A-114', 16, 84);
-  mg.fillText('Cyklus 18.4 s · OK 1240 ks', 16, 118);
-  mg.fillStyle = '#1faa59'; mg.fillRect(16, 140, 300, 26);
-  mg.fillStyle = '#d7dde2'; mg.fillRect(316, 140, 120, 26);
-  mg.strokeStyle = '#39434c'; mg.lineWidth = 7;
-  mg.beginPath(); mg.arc(390, 245, 62, Math.PI * 1.05, Math.PI * 1.95); mg.stroke();
-  mg.fillStyle = '#39434c'; mg.font = '20px Arial';
-  mg.fillText('diel: lišta dverí', 16, 215);
-  mg.fillText('kontrola: každých 50 ks', 16, 250);
-  mg.fillStyle = '#f7c500'; mg.fillRect(0, 292, 512, 28);
+  mg.fillStyle = '#f4f6f4'; mg.fillRect(0, 0, 640, 384);
+  mg.fillStyle = '#e3eae2'; mg.fillRect(0, 0, 640, 58);              // шапка
+  mg.fillStyle = '#20262d'; mg.font = 'bold 30px Arial'; mg.textAlign = 'right';
+  mg.fillText('▲ MAGNA', 622, 40);
+  mg.textAlign = 'center'; mg.fillStyle = '#5a6a60'; mg.font = '17px Arial';
+  mg.fillText('ANDON', 320, 82);
+  mg.textAlign = 'left'; mg.fillStyle = '#39434c'; mg.font = '15px Arial';
+  for (const [i, t] of ['ANDON', 'Zmeniť stav', 'Otvoriť príkaz', 'Obaly'].entries()) {
+    mg.fillStyle = i === 0 ? '#cfe0cf' : '#e8ece8';
+    mg.fillRect(150 + i * 118, 96, 112, 26);
+    mg.fillStyle = '#39434c'; mg.fillText(t, 158 + i * 118, 114);
+  }
+  // таблица заказов
+  mg.fillStyle = '#dfe6df'; mg.fillRect(14, 134, 612, 26);
+  mg.fillStyle = '#4a5a50'; mg.font = 'bold 14px Arial';
+  for (const [x, t] of [[20, 'Pracovisko'], [150, 'Číslo'], [215, 'Vyrobené'], [300, 'Zmetky'],
+                        [370, 'Open'], [425, 'Forma'], [545, 'Rework']]) mg.fillText(t, x, 152);
+  const rows = [['Lis Zhafir P', '8000', '5712', '11', '259', 'WMSDW-700-OMB', '2'],
+                ['Lis Zhafir L', '8008', '5712', '10', '260', 'WMSDW-700-OMB', '2']];
+  rows.forEach((r, ri) => {
+    const y = 160 + ri * 34;
+    mg.fillStyle = ri ? '#eef2ee' : '#ffffff'; mg.fillRect(14, y, 612, 34);
+    mg.fillStyle = '#f7c500'; mg.fillRect(540, y + 3, 78, 28);       // жёлтая ячейка Rework
+    mg.fillStyle = '#2c3830'; mg.font = '15px Arial';
+    [20, 150, 215, 300, 370, 425, 560].forEach((x, ci) => mg.fillText(r[ci], x, y + 22));
+  });
+  // кнопки действий: жёлтая / красные, как на фото
+  for (const [x, w, bg, t] of [[60, 150, '#f2c94c', 'Dokončená operácia'],
+                               [218, 110, '#e5735f', 'Ukončiť príkaz'],
+                               [336, 110, '#e89a8a', 'Preniesť príkaz'],
+                               [454, 80, '#d7261e', 'Zmetky']]) {
+    mg.fillStyle = bg; mg.fillRect(x, 252, w, 28);
+    mg.fillStyle = '#20262d'; mg.font = '13px Arial'; mg.fillText(t, x + 8, 270);
+  }
+  mg.fillStyle = '#dfe6df'; mg.fillRect(14, 300, 400, 22);
+  mg.fillStyle = '#20262d'; mg.fillRect(0, 356, 640, 28);            // панель задач
+  mg.fillStyle = '#7fe8a8'; mg.font = '14px Arial'; mg.fillText('●', 16, 375);
   const monScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.14, .68),
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mc) }));
   monScreen.position.set(0, 1.72, .045); mon.add(monScreen);
   textPlane('OPERÁTOR', .92, .2,
     { w: 460, h: 100, bg: '#f7c500', fg: '#20262d', font: 'bold 62px Arial' },
     0, 2.28, .02, 0, mon);                                    // табличка оператора
+  textPlane('DELL', .3, .055,
+    { w: 300, h: 56, bg: '#171a1e', fg: '#9aa4ac', font: 'bold 40px Arial' },
+    0, 1.355, .045, 0, mon);                                  // логотип Dell на рамке
   box(1.3, .06, .62, MAT.lightGrey, 0, .98, .3, mon);         // столик оператора
   box(.95, .05, .34, MAT.black, 0, 1.04, .3, mon);           // клавиатура
-  box(.55, .42, .5, MAT.lightGrey, .95, .85, 0, mon);        // принтер этикеток
-  box(.4, .03, .3, MAT.white, .95, 1.09, .1, mon);
+  box(.16, .04, .24, MAT.black, .62, 1.03, .32, mon);        // мышь
   collide(-5.95, -4.35, -.15, 1.05);
 
   /* --- стеллаж-ячейки на переднем плане слева (как на фото) --- */
@@ -1030,14 +1073,175 @@ const fanBlades = [];
   const estop = box(.2, .26, .14, MAT.yellow, -BELT_LEN / 2 + .45, 1.12, .5, beltLine);
   cyl(.055, .055, .05, MAT.red, -BELT_LEN / 2 + .45, 1.17, .58, beltLine)
     .rotation.x = Math.PI / 2;                                          // грибок E-Stop у оператора
-  // детали-планки на ленте перед коллегами
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0xd8dde1, roughness: .3, metalness: .6 });
-  for (const dx of [-2.6, -.9, .7, 2.2]) {
-    const trim = new THREE.Mesh(new THREE.TorusGeometry(.34, .024, 8, 30, Math.PI * .8), trimMat);
-    trim.rotation.x = -Math.PI / 2; trim.rotation.z = .4 + dx * .12;
-    trim.position.set(dx, .955, (dx % 1) * .12); trim.castShadow = true; beltLine.add(trim);
-  }
   collide(-.9 - BELT_LEN / 2, -.9 + BELT_LEN / 2, -.72, .28);           // лента перед коллегами
+
+  /* ================================================================
+     РАБОЧЕЕ МЕСТО ОПЕРАТОРА по второму фото Сергея (вид со стороны конвейера):
+     чёрные глянцевые крышки зеркал OMB Scull Cap парами Ľavá/Pravá на ленте,
+     таблички над лентой, принтер Zebra, красный ящик с литниками под концом
+     ленты, серый ящик с готовыми крышками, пневмопистолет, мотор-редуктор,
+     красные разъёмы. Камера вида оператора — за восточным концом ленты (G).
+     ================================================================ */
+  const capMat = new THREE.MeshPhysicalMaterial({ color: 0x0b0d10, roughness: .12,
+    metalness: .1, clearcoat: 1, clearcoatRoughness: .08 });            // глянцевый чёрный пластик
+  function mirrorCap(parent, x, y, z, ry, flip = 1) {
+    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; parent.add(g);
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(.17, 28, 18, 0, Math.PI * 2, 0, Math.PI * .58), capMat);
+    dome.scale.set(1.45, .82, 1.02); dome.castShadow = true; g.add(dome);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(.155, .018, 8, 28), capMat);
+    lip.rotation.x = Math.PI / 2; lip.scale.set(1.45, 1.02, 1);
+    lip.position.y = .012; lip.castShadow = true; g.add(lip);
+    g.scale.z = flip;                                                    // левая/правая крышка — зеркально
+    return g;
+  }
+  // пары крышек на ленте: южный ряд — Ľavá strana, северный — Pravá strana
+  for (const dx of [-3.35, -1.25, .85, 2.3]) {
+    mirrorCap(beltLine, dx, .94, .17, .25 + dx * .06, 1);
+    mirrorCap(beltLine, dx + .42, .94, -.18, -.2 - dx * .05, -1);
+  }
+
+  // таблички над западным концом ленты, лицом к оператору (+X)
+  function sideSign(title, code, bg, fg, z) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 300;
+    const g = c.getContext('2d');
+    g.fillStyle = bg; g.fillRect(0, 0, 512, 300);
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 6; g.strokeRect(3, 3, 506, 294);
+    g.fillStyle = fg; g.textAlign = 'center';
+    g.font = 'bold 74px Arial'; g.fillText(title, 256, 104);
+    g.font = '44px Arial'; g.fillText('OMB Scull Cap', 256, 182);
+    g.font = 'bold 52px Arial'; g.fillText(code, 256, 258);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(.78, .46),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide }));
+    m.position.set(-4.18, 1.42, z); m.rotation.y = Math.PI / 2; scene.add(m);
+    box(.03, .5, .82, MAT.lightGrey, -4.21, 1.42, z);                   // подложка таблички
+    return m;
+  }
+  box(.07, .07, 1.7, MAT.steel, -4.18, 1.72, -.22);                     // алюминиевый профиль над лентой
+  for (const dz of [-1.02, .58]) box(.08, 1.72, .08, MAT.steel, -4.18, .86, dz); // стойки
+  sideSign('Ľavá strana', '10102-004L-01', '#f7e017', '#1c1c1c', .14);  // жёлтая, слева в кадре оператора
+  sideSign('Pravá strana', '10101-004I-01', '#f2f2ee', '#1c1c1c', -.58); // белая, справа
+  collide(-4.3, -4.06, .48, .68);                                       // южная стойка табличек
+
+  /* принтер этикеток Zebra справа от монитора (северный конец станции),
+     фронтальная панель смотрит на оператора (+X) */
+  const zebra = new THREE.Group(); zebra.position.set(-5.05, 0, -1.3);
+  zebra.rotation.y = Math.PI / 2; scene.add(zebra);
+  box(.95, .06, .8, MAT.darkSteel, 0, .92, 0, zebra);                   // столик принтера
+  for (const dx of [-.42, .42]) for (const dz of [-.33, .33])
+    box(.07, .92, .07, MAT.darkSteel, dx, .46, dz, zebra);
+  const zebraBody = new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: .55, metalness: .3 });
+  box(.64, .58, .58, zebraBody, 0, 1.26, 0, zebra);                     // корпус Zebra
+  box(.64, .1, .58, MAT.black, 0, 1.6, 0, zebra);                       // крышка
+  const zc = document.createElement('canvas'); zc.width = 384; zc.height = 384;
+  const zg = zc.getContext('2d');
+  zg.fillStyle = '#454c54'; zg.fillRect(0, 0, 384, 384);
+  zg.fillStyle = '#9fc4e8'; zg.fillRect(28, 30, 120, 92);               // дисплей
+  zg.fillStyle = '#20303f'; zg.font = 'bold 24px Arial'; zg.textAlign = 'left';
+  zg.fillText('ZEBRA', 40, 68); zg.font = '19px Arial'; zg.fillText('READY', 40, 98);
+  zg.fillStyle = '#e8ecef'; zg.font = 'bold 44px Arial'; zg.fillText('Z', 300, 84); // логотип
+  zg.fillStyle = '#2c3238';
+  for (const [x, y, w, h] of [[28, 150, 52, 34], [96, 150, 52, 34], [62, 196, 52, 34],
+                              [28, 242, 52, 34], [96, 242, 52, 34]]) {  // кнопки панели
+    zg.beginPath(); zg.roundRect(x, y, w, h, 8); zg.fill();
+  }
+  zg.strokeStyle = '#c9d1d8'; zg.lineWidth = 4;
+  zg.beginPath(); zg.arc(88, 213, 30, 0, Math.PI * 2); zg.stroke();     // навигационное кольцо
+  zg.fillStyle = '#14181c'; zg.fillRect(190, 300, 176, 26);             // щель выдачи этикеток
+  zg.fillStyle = '#f4f6f4'; zg.fillRect(216, 326, 124, 44);             // выходящая этикетка
+  zg.fillStyle = '#20262d'; zg.font = '15px Arial';
+  zg.fillText('OMB Scull Cap', 224, 346); zg.fillText('10101-004I-01', 224, 364);
+  const zebraPanel = new THREE.Mesh(new THREE.PlaneGeometry(.6, .54),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(zc) }));
+  zebraPanel.position.set(0, 1.26, .295); zebra.add(zebraPanel);
+  const roll = cyl(.17, .17, .3, MAT.white, -.05, 1.82, -.12, zebra);   // рулон этикеток сверху
+  roll.rotation.z = Math.PI / 2;
+  collide(-5.5, -4.6, -1.72, -.88);                                     // принтер Zebra
+
+  /* красный ящик с чёрными литниками под восточным концом ленты */
+  function openCrate(x, z, w, h, d, mat, ry = 0) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    box(w, .07, d, mat, 0, .1, 0, g);                                   // дно на тележке
+    for (const dz of [-d / 2, d / 2]) box(w, h, .05, mat, 0, .1 + h / 2, dz, g);
+    for (const dx of [-w / 2, w / 2]) box(.05, h, d, mat, dx, .1 + h / 2, 0, g);
+    box(w + .07, .07, d + .07, mat, 0, .1 + h, 0, g);                   // бортик
+    for (const dx of [-w / 2 + .1, w / 2 - .1]) for (const dz of [-d / 2 + .08, d / 2 - .08]) {
+      const wheel = cyl(.07, .07, .05, MAT.black, dx, .07, dz, g);
+      wheel.rotation.z = Math.PI / 2;
+    }
+    return g;
+  }
+  const sprueMat = new THREE.MeshStandardMaterial({ color: 0xa03a2c, roughness: .8 });
+  const sprueBox = openCrate(2.82, -.22, 1.05, .58, .78, sprueMat);
+  box(.94, .1, .67, MAT.black, 0, .6, 0, sprueBox);                     // куча литников
+  {
+    const sprue = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(.008, .008, .17, 5),
+      new THREE.MeshStandardMaterial({ color: 0x101214, roughness: .5 }), 110);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < 110; i++) {
+      dummy.position.set((Math.random() - .5) * .86, .66 + Math.random() * .05,
+        (Math.random() - .5) * .58);
+      dummy.rotation.set(Math.PI / 2 + (Math.random() - .5) * .9,
+        Math.random() * Math.PI, (Math.random() - .5) * .9);
+      dummy.updateMatrix(); sprue.setMatrixAt(i, dummy.matrix);
+    }
+    sprue.castShadow = true; sprueBox.add(sprue);
+  }
+  /* серый ящик с готовыми крышками справа от оператора (северная сторона) */
+  const doneBox = openCrate(3.75, -1.18, 1.05, .62, .8, MAT.crateGrey, -.15);
+  mirrorCap(doneBox, -.22, .62, .05, .4, 1);
+  mirrorCap(doneBox, .28, .62, -.08, -.3, -1);
+  collide(3.15, 4.35, -1.68, -.68);                                     // ящик готовых крышек
+
+  /* пневмопистолет на стойке справа от ленты (северная сторона) */
+  const gun = new THREE.Group(); gun.position.set(-3.55, 0, -1.08); scene.add(gun);
+  box(.08, 1.25, .08, MAT.steel, 0, .62, 0, gun);
+  box(.4, .06, .4, MAT.darkSteel, 0, .03, 0, gun);
+  const gunBody = cyl(.045, .055, .34, MAT.steel, .1, 1.32, 0, gun);
+  gunBody.rotation.z = Math.PI / 2 - .35;
+  const nozzle = cyl(.012, .035, .16, MAT.darkSteel, .3, 1.38, 0, gun);
+  nozzle.rotation.z = Math.PI / 2 - .35;
+  box(.06, .2, .06, MAT.black, -.02, 1.18, 0, gun);                     // рукоятка
+  const hoseCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-.02, 1.1, 0), new THREE.Vector3(-.25, .7, .15),
+    new THREE.Vector3(-.1, .25, .3), new THREE.Vector3(.25, .06, .45)]);
+  const hose = new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 24, .022, 8), MAT.blue);
+  hose.castShadow = true; gun.add(hose);                                // синий пневмошланг
+  collide(-3.78, -3.32, -1.3, -.86);                                    // стойка пневмопистолета
+
+  /* мотор-редуктор ленты слева внизу у восточного конца + грибок E-Stop */
+  const motor = new THREE.Group(); motor.position.set(3.08, 0, .42); scene.add(motor);
+  box(.34, .4, .34, MAT.steel, 0, .62, 0, motor);                       // редуктор
+  const motorBody = cyl(.17, .17, .46, MAT.lightGrey, 0, .3, 0, motor);
+  for (let i = 0; i < 5; i++) {                                         // рёбра охлаждения
+    const fin = new THREE.Mesh(new THREE.TorusGeometry(.175, .014, 6, 24), MAT.steel);
+    fin.rotation.x = Math.PI / 2; fin.position.y = .14 + i * .09; motor.add(fin);
+  }
+  box(.2, .26, .14, MAT.yellow, -.32, 1.0, -.05, motor);                // пульт с грибком
+  cyl(.055, .055, .05, MAT.red, -.32, 1.06, .04, motor).rotation.x = Math.PI / 2;
+  box(.07, .55, .07, MAT.darkSteel, -.32, .62, -.05, motor);
+  collide(2.62, 3.35, .18, .68);                                        // мотор-редуктор
+
+  /* красные силовые разъёмы и кабели слева у монитора оператора */
+  const cabinet = new THREE.Group(); cabinet.position.set(-4.85, 0, 1.15);
+  cabinet.rotation.y = .5; scene.add(cabinet);
+  box(.85, 1.05, .5, MAT.white, 0, .55, 0, cabinet);                    // электрошкаф
+  for (let i = 0; i < 3; i++) {                                         // красные разъёмы CEE
+    const sock = cyl(.075, .085, .12, MAT.red, -.26 + i * .26, .78, .3, cabinet);
+    sock.rotation.x = Math.PI / 2;
+    const cap = cyl(.06, .06, .04, MAT.red, -.26 + i * .26, .6, .3, cabinet);
+    cap.rotation.x = Math.PI / 2;
+  }
+  for (let i = 0; i < 3; i++) {                                         // кабели вниз петлями
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-.26 + i * .26, .72, .34),
+      new THREE.Vector3(-.3 + i * .26, .35, .5),
+      new THREE.Vector3(-.1 + i * .2, .05, .62)]);
+    const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, .028, 8), MAT.black);
+    cable.castShadow = true; cabinet.add(cable);
+  }
+  collide(-5.45, -4.25, .75, 1.55);                                     // электрошкаф с разъёмами
 
   /* --- коллеги в тёмных футболках MAGNA у машины ---
      Пропорции взрослого человека (~7.5 голов), суставы, лица, причёски,
@@ -1563,6 +1767,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'KeyE' && started && nearTarget()) doStep();
   if (e.code === 'KeyF' && started) goPhotoView();
+  if (e.code === 'KeyG' && started) goOperatorView();
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(e.code)) e.preventDefault();
 });
 addEventListener('keyup', e => keys[e.code] = false);
@@ -1570,6 +1775,10 @@ actionBtn.addEventListener('click', () => { if (nearTarget()) doStep(); });
 document.getElementById('photo-btn').addEventListener('click', () => {
   if (!started) { overlay.style.display = 'none'; started = true; }
   goPhotoView();
+});
+document.getElementById('operator-btn').addEventListener('click', () => {
+  if (!started) { overlay.style.display = 'none'; started = true; }
+  goOperatorView();
 });
 
 /* виртуальный джойстик */
